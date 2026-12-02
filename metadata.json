@@ -1,0 +1,8 @@
+{
+  "name": "CBT / E-UJIAN SDN TANJUNGREJO 2",
+  "description": "Sistem Ujian Berbasis Komputer (CBT / E-Ujian) SDN Tanjungrejo 2 dengan manajemen bank soal, token ujian, penilaian otomatis dan manual, serta laporan terperinci.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

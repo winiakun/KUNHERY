@@ -1,0 +1,569 @@
+[
+  {
+    "questionText": "Manakah dari pilihan di bawah ini yang merupakan sumber energi ramah lingkungan dan terbarukan? (Pilihlah semua jawaban yang benar)",
+    "status": "ACTIVE",
+    "createdAt": "2026-10-27T01:31:52.615Z",
+    "id": "1tC09vavqn3XU5bNUlCr",
+    "gradeLevel": 6,
+    "penaltyWrongChoice": 5,
+    "type": "COMPLEX_MULTIPLE_CHOICE",
+    "weight": 20,
+    "correctAnswers": [
+      "A",
+      "C"
+    ],
+    "storedId": "1tC09vavqn3XU5bNUlCr",
+    "subjectId": "WNwlL8p0vRWSU7fkbG7V",
+    "options": [
+      {
+        "text": "Energi panas dan cahaya Matahari",
+        "key": "A"
+      },
+      {
+        "text": "Batu bara",
+        "key": "B"
+      },
+      {
+        "text": "Energi hembusan Angin",
+        "key": "C"
+      },
+      {
+        "key": "D",
+        "text": "Minyak bumi"
+      }
+    ],
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "explanation": "Matahari dan Angin adalah sumber energi terbarukan yang ramah lingkungan.",
+    "pgkMethod": "PARTIAL_WITH_PENALTY",
+    "firestoreDocId": "1tC09vavqn3XU5bNUlCr"
+  },
+  {
+    "storedId": "KsVtq3C7oq4i3HQHbAGB",
+    "questionText": "2 tambah 2 berapa?",
+    "id": "KsVtq3C7oq4i3HQHbAGB",
+    "options": [
+      {
+        "key": "A",
+        "text": "4"
+      },
+      {
+        "text": "5",
+        "key": "B"
+      },
+      {
+        "key": "C",
+        "text": "6"
+      },
+      {
+        "key": "D",
+        "text": "7"
+      }
+    ],
+    "type": "MULTIPLE_CHOICE",
+    "firestoreDocId": "KsVtq3C7oq4i3HQHbAGB",
+    "explanation": "",
+    "subjectName": "MATEMATIKA",
+    "subjectId": "PlR937YtJEnxhGgmCeON",
+    "updatedAt": "2026-10-28T01:13:58.039Z",
+    "gradeLevel": 6,
+    "correctAnswer": "A",
+    "createdAt": "2026-10-28T01:13:58.039Z",
+    "status": "ACTIVE",
+    "imageUrl": "",
+    "weight": 10
+  },
+  {
+    "storedId": "LcweFUp9YAlbTSf5o1vS",
+    "explanation": "Kucing dan sapi adalah mamalia yang melahirkan anak (vivipar) dan menyusui.",
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "type": "MULTIPLE_CHOICE",
+    "gradeLevel": 6,
+    "subjectId": "WNwlL8p0vRWSU7fkbG7V",
+    "id": "LcweFUp9YAlbTSf5o1vS",
+    "createdAt": "2026-10-27T01:31:52.615Z",
+    "questionText": "Kelompok hewan di bawah ini yang berkembang biak dengan cara melahirkan anak (vivipar) adalah ...",
+    "correctAnswer": "C",
+    "weight": 20,
+    "firestoreDocId": "LcweFUp9YAlbTSf5o1vS",
+    "status": "ACTIVE",
+    "options": [
+      {
+        "text": "Ayam dan bebek",
+        "key": "A"
+      },
+      {
+        "text": "Buaya dan komodo",
+        "key": "B"
+      },
+      {
+        "key": "C",
+        "text": "Kucing dan sapi"
+      },
+      {
+        "key": "D",
+        "text": "Katak dan ikan mas"
+      }
+    ]
+  },
+  {
+    "status": "ACTIVE",
+    "options": [
+      {
+        "key": "A",
+        "text": "Daun yang mengandung klorofil"
+      },
+      {
+        "key": "B",
+        "text": "Batang berkambium"
+      },
+      {
+        "text": "Bunga yang sedang mekar",
+        "key": "C"
+      },
+      {
+        "key": "D",
+        "text": "Ujung tudung akar"
+      }
+    ],
+    "questionText": "Bagian tumbuhan yang berfungsi utama sebagai tempat terjadinya proses fotosintesis adalah ...",
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "correctAnswer": "A",
+    "explanation": "Fotosintesis berlangsung terutama di jaringan daun yang memiliki klorofil.",
+    "weight": 20,
+    "subjectId": "WNwlL8p0vRWSU7fkbG7V",
+    "firestoreDocId": "RCAtZEKoWMdfE5Dsiqym",
+    "gradeLevel": 6,
+    "type": "MULTIPLE_CHOICE",
+    "id": "RCAtZEKoWMdfE5Dsiqym",
+    "storedId": "RCAtZEKoWMdfE5Dsiqym",
+    "createdAt": "2026-10-27T01:31:52.615Z"
+  },
+  {
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "explanation": "Perubahan zat cair menjadi gas saat menerima energi panas dinamakan menguap.",
+    "correctAnswer": "B",
+    "questionText": "Peristiwa perubahan wujud benda dari zat cair menjadi gas karena pemanasan disebut ...",
+    "storedId": "SroEHAvcVQP4APRxJn2H",
+    "status": "ACTIVE",
+    "subjectId": "WNwlL8p0vRWSU7fkbG7V",
+    "weight": 20,
+    "createdAt": "2026-10-27T01:31:52.615Z",
+    "id": "SroEHAvcVQP4APRxJn2H",
+    "options": [
+      {
+        "text": "Membeku",
+        "key": "A"
+      },
+      {
+        "key": "B",
+        "text": "Menguap"
+      },
+      {
+        "text": "Menyublim",
+        "key": "C"
+      },
+      {
+        "text": "Mengembun",
+        "key": "D"
+      }
+    ],
+    "gradeLevel": 6,
+    "firestoreDocId": "SroEHAvcVQP4APRxJn2H",
+    "type": "MULTIPLE_CHOICE"
+  },
+  {
+    "correctAnswer": "A",
+    "imageUrl": "",
+    "type": "MULTIPLE_CHOICE",
+    "id": "ans7LGK37qd5ulxJpSdx",
+    "createdAt": "2026-10-28T01:15:23.692Z",
+    "options": [
+      {
+        "text": "0",
+        "key": "A"
+      },
+      {
+        "text": "1",
+        "key": "B"
+      },
+      {
+        "key": "C",
+        "text": "2"
+      },
+      {
+        "text": "3",
+        "key": "D"
+      }
+    ],
+    "updatedAt": "2026-10-28T01:15:23.692Z",
+    "gradeLevel": 6,
+    "subjectId": "PlR937YtJEnxhGgmCeON",
+    "explanation": "",
+    "subjectName": "MATEMATIKA",
+    "weight": 10,
+    "firestoreDocId": "ans7LGK37qd5ulxJpSdx",
+    "questionText": "Berapa Luas jika \nPanjang = 0\nLebar = 0",
+    "storedId": "ans7LGK37qd5ulxJpSdx",
+    "status": "ACTIVE"
+  },
+  {
+    "questionText": "4 + 1",
+    "imageUrl": "",
+    "correctAnswer": "A",
+    "weight": 10,
+    "subjectId": "PlR937YtJEnxhGgmCeON",
+    "explanation": "",
+    "status": "ACTIVE",
+    "subjectName": "MATEMATIKA",
+    "type": "MULTIPLE_CHOICE",
+    "createdAt": "2026-10-28T01:14:13.200Z",
+    "id": "lu5gxrN8TsSNN8kVkupM",
+    "gradeLevel": 6,
+    "updatedAt": "2026-10-28T01:14:13.200Z",
+    "options": [
+      {
+        "key": "A",
+        "text": "5"
+      },
+      {
+        "key": "B",
+        "text": "6"
+      },
+      {
+        "text": "7",
+        "key": "C"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "firestoreDocId": "lu5gxrN8TsSNN8kVkupM",
+    "storedId": "lu5gxrN8TsSNN8kVkupM"
+  },
+  {
+    "gradeLevel": 6,
+    "firestoreDocId": "o0xSbmixxC9B3kNXL8Rw",
+    "questionText": "Menurut Presiden 8 + 2 Berapa?",
+    "updatedAt": "2026-10-28T01:14:51.420Z",
+    "createdAt": "2026-10-28T01:14:51.420Z",
+    "explanation": "",
+    "id": "o0xSbmixxC9B3kNXL8Rw",
+    "subjectName": "MATEMATIKA",
+    "options": [
+      {
+        "text": "11",
+        "key": "A"
+      },
+      {
+        "key": "B",
+        "text": "10"
+      },
+      {
+        "key": "C",
+        "text": "9"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "storedId": "o0xSbmixxC9B3kNXL8Rw",
+    "weight": 10,
+    "correctAnswer": "A",
+    "imageUrl": "",
+    "subjectId": "PlR937YtJEnxhGgmCeON",
+    "type": "MULTIPLE_CHOICE",
+    "status": "ACTIVE"
+  },
+  {
+    "createdAt": "2026-11-04T01:15:56.982Z",
+    "type": "MULTIPLE_TRUE_FALSE",
+    "subjectName": "Ilmu Pengetahuan Alam",
+    "weight": 15,
+    "id": "q-1793754956982-r5h8d",
+    "storedId": "q-1793754956982-r5h8d",
+    "questionText": "Tentukan kebenaran dari pernyataan mengenai sistem pernapasan berikut!",
+    "firestoreDocId": "q-1793754956982-r5h8d",
+    "gradeLevel": 6,
+    "subjectId": "sub-1",
+    "statements": [
+      {
+        "score": 5,
+        "key": "A",
+        "text": "Paru-paru manusia dilindungi oleh tulang rusuk.",
+        "correctAnswer": "TRUE"
+      },
+      {
+        "text": "Trakea berfungsi menyerap oksigen langsung ke dalam darah.",
+        "correctAnswer": "FALSE",
+        "score": 5,
+        "key": "B"
+      },
+      {
+        "text": "Alveolus merupakan tempat pertukaran oksigen dan karbon dioksida.",
+        "correctAnswer": "TRUE",
+        "score": 5,
+        "key": "C"
+      }
+    ]
+  },
+  {
+    "createdAt": "2026-11-17T11:37:36.357Z",
+    "firestoreDocId": "q-1794915456357-d5s9b",
+    "questionNumber": "18",
+    "updatedAt": "2026-11-17T11:37:36.357Z",
+    "id": "q-1794915456357-d5s9b",
+    "imageUrl": "",
+    "type": "MULTIPLE_CHOICE",
+    "gradeLevel": 6,
+    "questionText": "A",
+    "explanation": "",
+    "subjectName": "Bahasa Indonesia",
+    "options": [
+      {
+        "text": "a",
+        "score": 0,
+        "key": "A"
+      },
+      {
+        "key": "B",
+        "score": 5,
+        "text": "a"
+      },
+      {
+        "key": "C",
+        "score": 0,
+        "text": "a"
+      },
+      {
+        "text": "a",
+        "score": 0,
+        "key": "D"
+      }
+    ],
+    "correctAnswer": "B",
+    "weight": 5,
+    "status": "ACTIVE",
+    "storedId": "q-1794915456357-d5s9b",
+    "subjectId": "MVr0fzhLzBU7OjcYqWLf",
+    "optionWeights": {
+      "A": 0,
+      "B": 5,
+      "C": 0,
+      "D": 0
+    }
+  },
+  {
+    "options": [
+      {
+        "key": "A",
+        "text": "Merkurius"
+      },
+      {
+        "key": "B",
+        "text": "Venus"
+      },
+      {
+        "text": "Mars",
+        "key": "C"
+      },
+      {
+        "text": "Jupiter",
+        "key": "D"
+      }
+    ],
+    "subjectId": "sub-ipas",
+    "gradeLevel": 6,
+    "questionText": "Planet dalam tata surya yang dikenal dengan sebutan \"Planet Merah\" adalah ...",
+    "storedId": "q-ipas-1",
+    "type": "MULTIPLE_CHOICE",
+    "explanation": "Planet Mars memiliki tanah yang banyak mengandung besi oksida yang membuatnya tampak kemerahan.",
+    "subjectName": "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
+    "id": "q-ipas-1",
+    "firestoreDocId": "q-ipas-1",
+    "status": "ACTIVE",
+    "correctAnswer": "C",
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "weight": 15
+  },
+  {
+    "type": "TRUE_FALSE",
+    "firestoreDocId": "q-ipas-2",
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "storedId": "q-ipas-2",
+    "subjectName": "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
+    "explanation": "Benar, fotosintesis membutuhkan CO2 + H2O dengan bantuan cahaya matahari dan klorofil.",
+    "id": "q-ipas-2",
+    "questionText": "Fotosintesis pada tumbuhan memerlukan gas karbon dioksida dan menghasilkan oksigen serta glukosa.",
+    "options": [
+      {
+        "key": "TRUE",
+        "text": "Benar"
+      },
+      {
+        "key": "FALSE",
+        "text": "Salah"
+      }
+    ],
+    "weight": 10,
+    "subjectId": "sub-ipas",
+    "gradeLevel": 6,
+    "status": "ACTIVE",
+    "correctAnswer": "TRUE"
+  },
+  {
+    "questionText": "Jelaskan fungsi utama dari akar pada tumbuhan bagi kelangsungan hidupnya!",
+    "status": "ACTIVE",
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "gradeLevel": 6,
+    "id": "q-ipas-3",
+    "weight": 15,
+    "type": "ESSAY",
+    "storedId": "q-ipas-3",
+    "subjectId": "sub-ipas",
+    "correctAnswer": "Menyerap air dan unsur hara, menopang berdirinya tumbuhan, dan tempat menyimpan cadangan makanan.",
+    "subjectName": "Ilmu Pengetahuan Alam dan Sosial (IPAS)",
+    "explanation": "Akar berfungsi menyerap air/hara dari tanah, memperkokoh berdirinya batang tumbuhan, serta cadangan makanan.",
+    "firestoreDocId": "q-ipas-3"
+  },
+  {
+    "type": "MULTIPLE_CHOICE",
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "status": "ACTIVE",
+    "firestoreDocId": "q-mtk-1",
+    "explanation": "Operasi pembagian didahulukan: 750 : 25 = 30. Lalu 1.250 + 30 - 150 = 1.130.",
+    "storedId": "q-mtk-1",
+    "subjectName": "Matematika",
+    "weight": 15,
+    "gradeLevel": 6,
+    "id": "q-mtk-1",
+    "questionText": "Hasil dari 1.250 + 750 : 25 - 150 adalah ...",
+    "options": [
+      {
+        "key": "A",
+        "text": "1.130"
+      },
+      {
+        "text": "1.200",
+        "key": "B"
+      },
+      {
+        "key": "C",
+        "text": "1.230"
+      },
+      {
+        "text": "1.300",
+        "key": "D"
+      }
+    ],
+    "subjectId": "sub-mtk",
+    "correctAnswer": "A"
+  },
+  {
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "weight": 15,
+    "options": [
+      {
+        "text": "44 cm",
+        "key": "A"
+      },
+      {
+        "key": "B",
+        "text": "88 cm"
+      },
+      {
+        "text": "154 cm",
+        "key": "C"
+      },
+      {
+        "key": "D",
+        "text": "616 cm"
+      }
+    ],
+    "questionText": "Sebuah lingkaran memiliki jari-jari 14 cm. Keliling lingkaran tersebut adalah ... (π = 22/7)",
+    "gradeLevel": 6,
+    "status": "ACTIVE",
+    "firestoreDocId": "q-mtk-2",
+    "id": "q-mtk-2",
+    "correctAnswer": "B",
+    "type": "MULTIPLE_CHOICE",
+    "storedId": "q-mtk-2",
+    "explanation": "Keliling = 2 x π x r = 2 x 22/7 x 14 = 88 cm.",
+    "subjectId": "sub-mtk",
+    "subjectName": "Matematika"
+  },
+  {
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "questionText": "Bilangan prima terkecil adalah 2 dan 2 adalah satu-satunya bilangan prima yang bernilai genap.",
+    "gradeLevel": 6,
+    "options": [
+      {
+        "key": "TRUE",
+        "text": "Benar"
+      },
+      {
+        "text": "Salah",
+        "key": "FALSE"
+      }
+    ],
+    "weight": 10,
+    "storedId": "q-mtk-3",
+    "correctAnswer": "TRUE",
+    "type": "TRUE_FALSE",
+    "status": "ACTIVE",
+    "firestoreDocId": "q-mtk-3",
+    "explanation": "Benar, 2 adalah bilangan prima pertama dan satu-satunya bilangan prima genap.",
+    "subjectName": "Matematika",
+    "id": "q-mtk-3",
+    "subjectId": "sub-mtk"
+  },
+  {
+    "correctAnswer": "37 tiang. Keliling = 2 x (25 + 12) = 74 meter. Tiang = 74 : 2 = 37 tiang.",
+    "id": "q-mtk-4",
+    "firestoreDocId": "q-mtk-4",
+    "gradeLevel": 6,
+    "status": "ACTIVE",
+    "questionText": "Pak Rudi memiliki sebidang kebun berbentuk persegi panjang dengan panjang 25 meter dan lebar 12 meter. Di sekeliling kebun akan dipasang tiang pagar dengan jarak antar tiang 2 meter. Hitunglah berapa banyak tiang pagar yang dibutuhkan Pak Rudi! Tuliskan langkah perhitungannya secara lengkap!",
+    "explanation": "Kunci perhitungan: Keliling = 2 x (p + l) = 74 m. Jumlah tiang = 74 m / 2 m = 37 tiang.",
+    "createdAt": "2026-10-22T04:54:37.460Z",
+    "subjectName": "Matematika",
+    "weight": 20,
+    "subjectId": "sub-mtk",
+    "type": "ESSAY",
+    "storedId": "q-mtk-4"
+  },
+  {
+    "options": [
+      {
+        "text": "Venus",
+        "key": "A"
+      },
+      {
+        "text": "Merkurius",
+        "key": "B"
+      },
+      {
+        "text": "Mars",
+        "key": "C"
+      },
+      {
+        "key": "D",
+        "text": "Bumi"
+      }
+    ],
+    "createdAt": "2026-10-27T01:31:52.615Z",
+    "explanation": "Merkurius adalah planet terdekat dari Matahari dengan jarak rata-rata 57,9 juta km.",
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "status": "ACTIVE",
+    "id": "us1vOJhg4orDgdqz8U1F",
+    "gradeLevel": 6,
+    "correctAnswer": "B",
+    "weight": 20,
+    "firestoreDocId": "us1vOJhg4orDgdqz8U1F",
+    "questionText": "Planet dalam tata surya kita yang berada pada orbit paling dekat dengan Matahari adalah ...",
+    "type": "MULTIPLE_CHOICE",
+    "storedId": "us1vOJhg4orDgdqz8U1F",
+    "subjectId": "WNwlL8p0vRWSU7fkbG7V"
+  }
+]

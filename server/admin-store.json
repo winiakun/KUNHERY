@@ -1,0 +1,61 @@
+{
+  "admin": {
+    "uid": "admin",
+    "username": "admin",
+    "email": "admin@sdntanjungrejo2.sch.id",
+    "displayName": "Administrator CBT",
+    "passwordHash": "8ad0157b518da375e24b94cf7adbf48494855fe9303ceb3e6c6337d1b2aa9ab7",
+    "role": "ADMIN",
+    "isDefaultPassword": true,
+    "createdAt": "2026-10-22T04:44:12.754Z",
+    "adminRole": "ADMIN_UTAMA",
+    "isActive": true,
+    "sessionVersion": 1,
+    "updatedAt": "2026-11-19T09:04:10.922Z"
+  },
+  "kunheryppg2023@gmail.com": {
+    "uid": "g-admin-uid-123",
+    "username": "kunheryppg2023",
+    "email": "kunheryppg2023@gmail.com",
+    "displayName": "Hery Kurniawan",
+    "role": "ADMIN",
+    "isDefaultPassword": false,
+    "updatedAt": "2026-10-22T04:56:31.195Z",
+    "adminRole": "ADMIN_UTAMA",
+    "isActive": true,
+    "sessionVersion": 1
+  },
+  "admin2": {
+    "uid": "admin2",
+    "username": "admin2",
+    "email": "admin2@sdntanjungrejo2.sch.id",
+    "displayName": "Admin Kedua CBT",
+    "passwordHash": "4cde73f13b91d533f9f4a8cb0a4ae292058d706d1fae45e88964219e8ae0b060",
+    "role": "ADMIN",
+    "adminRole": "ADMIN_KEDUA",
+    "isActive": true,
+    "isDefaultPassword": false,
+    "sessionVersion": 4,
+    "createdAt": "2026-11-19T05:05:05.358Z",
+    "updatedAt": "2026-11-19T05:05:26.834Z"
+  },
+  "__meta": {
+    "admin2Seeded": true,
+    "sessionSecret": "5d5255c7423a69ef77ac2ccf828f3f1b563cf2e65b0a446d63e51fa4c872adfd",
+    "studentPasswordKey": "dbf56b8bef62c8b8908c54a044834922f64bd9950e50b8c7dc28725efb580195"
+  },
+  "admin2_1795079787081_yo3k": {
+    "uid": "admin2_1795079787081_yo3k",
+    "username": "kun",
+    "email": "kun@sdntanjungrejo2.sch.id",
+    "displayName": "kun",
+    "passwordHash": "8ad0157b518da375e24b94cf7adbf48494855fe9303ceb3e6c6337d1b2aa9ab7",
+    "role": "ADMIN",
+    "adminRole": "ADMIN_KEDUA",
+    "isActive": true,
+    "isDefaultPassword": false,
+    "sessionVersion": 1,
+    "createdAt": "2026-11-19T09:16:27.081Z",
+    "updatedAt": "2026-11-19T09:16:27.081Z"
+  }
+}

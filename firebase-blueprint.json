@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Admin and staff account profiles for authentication and role verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Email address" },
+        "displayName": { "type": "string", "description": "Full name or title" },
+        "role": { "type": "string", "enum": ["ADMIN", "TEACHER"], "description": "Role in the system" },
+        "isDefaultPassword": { "type": "boolean", "description": "Whether initial default password is still used" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp created" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student master data for SDN Tanjungrejo 2.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique student document ID" },
+        "nis": { "type": "string", "description": "Nomor Induk Siswa (unique student number)" },
+        "name": { "type": "string", "description": "Student full name" },
+        "classId": { "type": "string", "description": "Assigned class ID" },
+        "className": { "type": "string", "description": "Assigned class display name" },
+        "gender": { "type": "string", "enum": ["L", "P"], "description": "Gender L (Laki-laki) or P (Perempuan)" },
+        "passwordHash": { "type": "string", "description": "SHA-256 salted hash for student login verification" },
+        "encryptedPassword": { "type": "string", "description": "Server-side AES-256-GCM encrypted password for authorized Admin Utama view" },
+        "isActive": { "type": "boolean", "description": "Active enrollment status" },
+        "isDeleted": { "type": "boolean", "description": "Soft-delete flag when student has preserved exam attempts" },
+        "deletedAt": { "type": "string", "format": "date-time" },
+        "deletedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nis", "name", "classId", "isActive"]
+    },
+    "Class": {
+      "title": "Class",
+      "description": "Class levels and groups in SDN Tanjungrejo 2.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique class ID" },
+        "name": { "type": "string", "description": "Class name, e.g. Kelas 6-A" },
+        "gradeLevel": { "type": "number", "description": "Grade level from 1 to 6" },
+        "academicYear": { "type": "string", "description": "Academic year, e.g. 2024/2025" },
+        "isActive": { "type": "boolean", "description": "Active status" }
+      },
+      "required": ["name", "gradeLevel", "academicYear", "isActive"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Subject / Mata Pelajaran in the curriculum.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique subject ID" },
+        "code": { "type": "string", "description": "Subject code, e.g. MTK, BIND" },
+        "name": { "type": "string", "description": "Subject name, e.g. Matematika" },
+        "isActive": { "type": "boolean", "description": "Active status" }
+      },
+      "required": ["code", "name", "isActive"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Question bank item without student-facing answer keys.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Question ID" },
+        "subjectId": { "type": "string", "description": "Subject ID" },
+        "subjectName": { "type": "string", "description": "Subject display name" },
+        "gradeLevel": { "type": "number", "description": "Target grade level (1-6)" },
+        "type": { "type": "string", "enum": ["MULTIPLE_CHOICE", "TRUE_FALSE", "ESSAY"], "description": "Type of question" },
+        "questionText": { "type": "string", "description": "The question body in markdown or plain text" },
+        "options": { "type": "array", "description": "Options list for multiple choice or true/false" },
+        "imageUrl": { "type": "string", "description": "Optional illustration image URL" },
+        "weight": { "type": "number", "description": "Score weight (default: 10)" },
+        "correctAnswer": { "type": "string", "description": "Protected answer key stored separately or admin-only" },
+        "explanation": { "type": "string", "description": "Explanation text shown during review if enabled" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"], "description": "Question status" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "type", "questionText", "weight"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Examination schedule, settings, and question references.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Exam document ID" },
+        "title": { "type": "string", "description": "Exam title" },
+        "code": { "type": "string", "description": "Exam code" },
+        "description": { "type": "string", "description": "Description and student instructions" },
+        "subjectId": { "type": "string", "description": "Associated subject ID" },
+        "subjectName": { "type": "string", "description": "Associated subject Name" },
+        "allowedClassIds": { "type": "array", "description": "List of class IDs allowed to take this exam" },
+        "questionIds": { "type": "array", "description": "List of selected question IDs" },
+        "durationMinutes": { "type": "number", "description": "Duration in minutes" },
+        "token": { "type": "string", "description": "6-character exam session token" },
+        "isTokenActive": { "type": "boolean", "description": "Whether token is currently accepted" },
+        "startTime": { "type": "string", "format": "date-time", "description": "Official start window" },
+        "endTime": { "type": "string", "format": "date-time", "description": "Official end window" },
+        "status": { "type": "string", "enum": ["DRAFT", "SCHEDULED", "ONGOING", "FINISHED", "CANCELLED"] },
+        "shuffleQuestions": { "type": "boolean", "description": "Shuffle question order" },
+        "shuffleOptions": { "type": "boolean", "description": "Shuffle multiple choice options" },
+        "publishResults": { "type": "boolean", "description": "Whether students see score right after submission" },
+        "publishReview": { "type": "boolean", "description": "Whether students see answer key review" },
+        "maxAttempts": { "type": "number", "description": "Maximum attempts allowed per student" },
+        "kkm": { "type": "number", "description": "Passing standard score (KKM)" },
+        "totalWeight": { "type": "number", "description": "Sum of question weights" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subjectId", "durationMinutes", "token", "status"]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Student exam taking session and response tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Attempt ID" },
+        "examId": { "type": "string", "description": "Exam ID" },
+        "studentId": { "type": "string", "description": "Student document ID" },
+        "studentNis": { "type": "string", "description": "Student NIS" },
+        "studentName": { "type": "string", "description": "Student name" },
+        "classId": { "type": "string", "description": "Student class ID" },
+        "startTime": { "type": "string", "format": "date-time", "description": "Time exam was started" },
+        "deadlineTime": { "type": "string", "format": "date-time", "description": "Computed submission deadline" },
+        "submittedAt": { "type": "string", "format": "date-time", "description": "Time submitted" },
+        "status": { "type": "string", "enum": ["IN_PROGRESS", "SUBMITTED", "GRADED"], "description": "Attempt status" },
+        "answers": { "type": "object", "description": "Map of questionId to student answer and flagged state" },
+        "objectiveScore": { "type": "number", "description": "Calculated score for auto-graded questions" },
+        "manualScore": { "type": "number", "description": "Score from teacher manual essay grading" },
+        "totalScore": { "type": "number", "description": "Raw total score obtained" },
+        "finalGrade": { "type": "number", "description": "Normalized grade on 0-100 scale" },
+        "essayGraded": { "type": "boolean", "description": "Whether all essay questions are evaluated" },
+        "essayFeedback": { "type": "object", "description": "Teacher feedback and scores per essay question" },
+        "violationCount": { "type": "number", "description": "Total monitoring violation counter for this attempt" },
+        "connectionStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE", "FINISHED"], "description": "Current student exam connection state" },
+        "lastHeartbeatAt": { "type": "string", "format": "date-time", "description": "Timestamp of last live client heartbeat" },
+        "currentQuestionNumber": { "type": "number", "description": "1-based question number currently viewed by student" },
+        "lastActivityAt": { "type": "string", "format": "date-time", "description": "Timestamp of last recorded monitoring event" },
+        "lastActivityDescription": { "type": "string", "description": "Human-readable description of last monitoring event" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "studentId", "studentNis", "status", "startTime"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Security and administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "user": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "timestamp"]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "School information and CBT system settings.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string" },
+        "schoolNpsn": { "type": "string" },
+        "schoolAddress": { "type": "string" },
+        "principalName": { "type": "string" },
+        "principalNip": { "type": "string" },
+        "academicYear": { "type": "string" }
+      },
+      "required": ["schoolName"]
+    },
+    "MonitoringLog": {
+      "title": "MonitoringLog",
+      "description": "Real-time exam activity and proctoring violation history log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "eventId": { "type": "string", "description": "Unique idempotency event ID to prevent double counting" },
+        "attemptId": { "type": "string", "description": "Linked exam attempt session ID" },
+        "studentId": { "type": "string", "description": "Student document ID" },
+        "studentNis": { "type": "string", "description": "Student NIS" },
+        "studentName": { "type": "string", "description": "Student full name" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "examId": { "type": "string", "description": "Exam document ID" },
+        "examTitle": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "activityType": {
+          "type": "string",
+          "enum": ["EXAM_STARTED", "EXAM_RESUMED", "TAB_SWITCH", "TAB_RETURN", "PAGE_EXIT", "PAGE_REFRESH", "CONNECTION_LOST", "CONNECTION_RESTORED", "EXAM_SUBMITTED"]
+        },
+        "description": { "type": "string" },
+        "isViolation": { "type": "boolean" },
+        "violationIncrement": { "type": "number" },
+        "violationCountAfter": { "type": "number" },
+        "questionNumber": { "type": "number" },
+        "answeredCount": { "type": "number" },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "attemptId", "studentId", "examId", "activityType", "description", "isViolation", "occurredAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Administrator profiles and credentials"
+    },
+    "/admins/{userId}": {
+      "schema": "User",
+      "description": "Fast exists() lookup for RBAC admin validation"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Enrolled students directory"
+    },
+    "/classes/{classId}": {
+      "schema": "Class",
+      "description": "School classes"
+    },
+    "/subjects/{subjectId}": {
+      "schema": "Subject",
+      "description": "Curriculum subjects"
+    },
+    "/questions/{questionId}": {
+      "schema": "Question",
+      "description": "Master question bank with full details and answer keys"
+    },
+    "/exams/{examId}": {
+      "schema": "Exam",
+      "description": "Published and draft exam sessions"
+    },
+    "/attempts/{attemptId}": {
+      "schema": "Attempt",
+      "description": "Student exam attempts, answers, and grades"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Audit trail entries"
+    },
+    "/settings/{settingId}": {
+      "schema": "Setting",
+      "description": "General school configuration"
+    },
+    "/monitoringLogs/{logId}": {
+      "schema": "MonitoringLog",
+      "description": "Real-time exam activity and violation history entries per student attempt"
+    }
+  }
+}

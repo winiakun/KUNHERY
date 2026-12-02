@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default deny-all catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Admin authorization lookup
+    match /admins/{userId} {
+      allow read, write: if true;
+    }
+
+    // User accounts (Admin and staff profiles)
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
+    // Classes master data
+    match /classes/{classId} {
+      allow read, write: if true;
+    }
+    match /kelas/{classId} {
+      allow read, write: if true;
+    }
+
+    // Subjects master data
+    match /subjects/{subjectId} {
+      allow read, write: if true;
+    }
+    match /mata_pelajaran/{subjectId} {
+      allow read, write: if true;
+    }
+
+    // Students master data
+    match /students/{studentId} {
+      allow read, write: if true;
+    }
+    match /siswa/{studentId} {
+      allow read, write: if true;
+    }
+
+    // Questions master bank
+    match /questions/{questionId} {
+      allow read, write: if true;
+    }
+    match /bank_soal/{questionId} {
+      allow read, write: if true;
+    }
+
+    // Exams configuration
+    match /exams/{examId} {
+      allow read, write: if true;
+    }
+    match /daftar_ujian/{examId} {
+      allow read, write: if true;
+    }
+
+    // Student exam attempts & answers
+    match /attempts/{attemptId} {
+      allow read, write: if true;
+    }
+    match /hasil_nilai/{attemptId} {
+      allow read, write: if true;
+    }
+
+    // CBT & School settings
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    // Audit logs
+    match /auditLogs/{logId} {
+      allow read, write: if true;
+    }
+
+    // Real-time exam monitoring activity logs
+    match /monitoringLogs/{logId} {
+      allow read, write: if true;
+    }
+  }
+}

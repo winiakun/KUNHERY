@@ -1,0 +1,5 @@
+questionText,type,optA,optB,optC,optD,correctAnswer,weight
+Ibu kota provinsi Jawa Timur adalah ...,MULTIPLE_CHOICE,Malang,Surabaya,Kediri,Blitar,B,10
+Matahari terbit dari arah timur dan tenggelam di sebelah barat.,TRUE_FALSE,,,TRUE,10
+Sebutkan 3 contoh sumber energi alternatif terbarukan!,ESSAY,,,,Tenaga surya (matahari), tenaga angin, dan tenaga air/biomassa.,15
+Hitunglah luas segitiga yang memiliki alas 10 cm dan tinggi 8 cm!,MULTIPLE_CHOICE,20 cm2,40 cm2,80 cm2,18 cm2,B,15

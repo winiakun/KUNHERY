@@ -1,0 +1,28 @@
+[
+  {
+    "questionText": "Hasil perkalian dari 15 x 12 adalah ...",
+    "type": "MULTIPLE_CHOICE",
+    "options": [
+      { "key": "A", "text": "160" },
+      { "key": "B", "text": "180" },
+      { "key": "C", "text": "190" },
+      { "key": "D", "text": "200" }
+    ],
+    "correctAnswer": "B",
+    "weight": 15,
+    "explanation": "15 x 12 = 180"
+  },
+  {
+    "questionText": "Air mendidih pada suhu 100 derajat Celsius pada tekanan udara 1 atmosfer.",
+    "type": "TRUE_FALSE",
+    "correctAnswer": "TRUE",
+    "weight": 10,
+    "explanation": "Titik didih normal air adalah 100 °C."
+  },
+  {
+    "questionText": "Tuliskan bunyi sila kelima Pancasila dan berikan satu contoh pengamalannya di sekolah!",
+    "type": "ESSAY",
+    "correctAnswer": "Keadilan sosial bagi seluruh rakyat Indonesia. Contoh: Bersikap adil kepada teman dan tidak membeda-bedakan.",
+    "weight": 20
+  }
+]

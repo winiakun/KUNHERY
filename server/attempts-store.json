@@ -1,0 +1,141 @@
+[
+  {
+    "id": "G2qqXNp3AXVZw7LYGGJ0",
+    "examId": "exam-phb-06",
+    "examTitle": "Penilaian Harian Bersama (PHB) Semester Genap",
+    "subjectName": "Matematika & IPAS",
+    "studentId": "std-1",
+    "studentNis": "2024001",
+    "studentName": "Ahmad Faiz Pratama",
+    "classId": "cls-6a",
+    "className": "Kelas 6-A",
+    "startTime": "2026-10-26T05:47:12.323Z",
+    "deadlineTime": "2026-10-26T06:32:12.323Z",
+    "status": "GRADED",
+    "answers": {
+      "q-mtk-1": {
+        "questionId": "q-mtk-1",
+        "answer": "A",
+        "isFlagged": false,
+        "updatedAt": "2026-10-26T05:47:18.924Z"
+      }
+    },
+    "objectiveScore": 15,
+    "manualScore": 0,
+    "totalScore": 15,
+    "finalGrade": 100,
+    "essayGraded": true,
+    "totalQuestions": 7,
+    "answeredCount": 1,
+    "updatedAt": "2026-10-26T05:47:23.373Z",
+    "submittedAt": "2026-10-26T05:47:23.373Z",
+    "totalMaxWeight": 15
+  },
+  {
+    "id": "PRUSN9BEFV4UJ67fEnjr",
+    "examId": "exam-phb-06",
+    "examTitle": "Penilaian Harian Bersama (PHB) Semester Genap",
+    "subjectName": "Matematika & IPAS",
+    "studentId": "std-2",
+    "studentNis": "2024002",
+    "studentName": "Siti Nur Aisyah",
+    "classId": "cls-6a",
+    "className": "Kelas 6-A",
+    "startTime": "2026-10-27T01:11:05.198Z",
+    "deadlineTime": "2026-10-27T01:56:05.198Z",
+    "status": "IN_PROGRESS",
+    "answers": {},
+    "objectiveScore": 0,
+    "manualScore": 0,
+    "totalScore": 0,
+    "finalGrade": 0,
+    "essayGraded": false,
+    "questionIds": [
+      "q-mtk-1",
+      "q-mtk-2",
+      "q-mtk-3",
+      "q-mtk-4",
+      "q-ipas-1",
+      "q-ipas-2",
+      "q-ipas-3"
+    ],
+    "questionOrder": [
+      "q-mtk-1",
+      "q-mtk-2",
+      "q-mtk-3",
+      "q-mtk-4",
+      "q-ipas-1",
+      "q-ipas-2",
+      "q-ipas-3"
+    ],
+    "totalQuestions": 7,
+    "answeredCount": 0,
+    "updatedAt": "2026-10-27T01:11:05.198Z"
+  },
+  {
+    "id": "Ngx2zXXBh0rdQfC7PAb4",
+    "examId": "exam-phb-06",
+    "examTitle": "Penilaian Harian Bersama (PHB) Semester Genap",
+    "subjectName": "Matematika & IPAS",
+    "studentId": "std-3",
+    "studentNis": "2024003",
+    "studentName": "Budi Santoso",
+    "classId": "cls-6a",
+    "className": "Kelas 6-A",
+    "startTime": "2026-10-27T01:12:05.411Z",
+    "deadlineTime": "2026-10-27T01:57:05.411Z",
+    "status": "IN_PROGRESS",
+    "answers": {},
+    "objectiveScore": 0,
+    "manualScore": 0,
+    "totalScore": 0,
+    "finalGrade": 0,
+    "essayGraded": false,
+    "questionIds": [
+      "q-mtk-1"
+    ],
+    "questionOrder": [
+      "q-mtk-1"
+    ],
+    "totalQuestions": 1,
+    "answeredCount": 0,
+    "updatedAt": "2026-10-27T01:12:05.411Z"
+  },
+  {
+    "id": "PZOFX8m3nzb6zm9iAP7S",
+    "examId": "mvGPe209wJkXYNiM0b9J",
+    "examTitle": "Ujian Uji Coba IPA Kelas 6",
+    "subjectName": "Ilmu Pengetahuan Alam - Uji Coba",
+    "studentId": "Q0TarEU7wFVlH0xKsy92",
+    "studentNis": "2024101",
+    "studentName": "Ahmad Budi Pratama",
+    "classId": "cPgtjFei9CNG2WzkXTYU",
+    "className": "Kelas 6-A",
+    "startTime": "2026-10-27T01:32:03.323Z",
+    "deadlineTime": "2026-10-27T02:17:03.323Z",
+    "status": "IN_PROGRESS",
+    "answers": {},
+    "objectiveScore": 0,
+    "manualScore": 0,
+    "totalScore": 0,
+    "finalGrade": 0,
+    "essayGraded": false,
+    "questionIds": [
+      "RCAtZEKoWMdfE5Dsiqym",
+      "us1vOJhg4orDgdqz8U1F",
+      "LcweFUp9YAlbTSf5o1vS",
+      "SroEHAvcVQP4APRxJn2H",
+      "1tC09vavqn3XU5bNUlCr"
+    ],
+    "questionOrder": [
+      "RCAtZEKoWMdfE5Dsiqym",
+      "us1vOJhg4orDgdqz8U1F",
+      "LcweFUp9YAlbTSf5o1vS",
+      "SroEHAvcVQP4APRxJn2H",
+      "1tC09vavqn3XU5bNUlCr"
+    ],
+    "totalQuestions": 5,
+    "answeredCount": 0,
+    "updatedAt": "2026-10-27T01:32:03.323Z"
+  }
+]

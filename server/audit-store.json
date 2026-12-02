@@ -1,0 +1,702 @@
+[
+  {
+    "id": "log-1795416946463-hgkt8",
+    "action": "DELETE_STUDENT",
+    "details": "Hapus siswa ID: fByinQU5xlapRNcU0Jcw (permanen)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:55:46.463Z"
+  },
+  {
+    "id": "log-1795416946075-r0dw9",
+    "action": "BULK_DELETE_STUDENTS",
+    "details": "Hapus massal 2 siswa (1 permanen, 1 soft-delete riwayat ujian)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:55:46.075Z"
+  },
+  {
+    "id": "log-1795416945728-o9hz0",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 2 berhasil, 0 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:55:45.728Z"
+  },
+  {
+    "id": "log-1795416945495-4beze",
+    "action": "EDIT_STUDENT",
+    "details": "Ubah siswa NIS: TST944637A",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:55:45.495Z"
+  },
+  {
+    "id": "log-1795416945333-q95s4",
+    "action": "ADD_STUDENT",
+    "details": "Tambah siswa: Test Temp A (NIS: TST944637A)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:55:45.333Z"
+  },
+  {
+    "id": "log-1795416867662-peqgo",
+    "action": "BULK_DELETE_STUDENTS",
+    "details": "Hapus massal 2 siswa (1 permanen, 1 soft-delete riwayat ujian)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:27.662Z"
+  },
+  {
+    "id": "log-1795416867334-v78ua",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 2 berhasil, 0 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:27.334Z"
+  },
+  {
+    "id": "log-1795416867198-jlcpq",
+    "action": "ADD_STUDENT",
+    "details": "Tambah siswa: Test Temp A (NIS: TST866605A)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:27.198Z"
+  },
+  {
+    "id": "log-1795416845978-93ye4",
+    "action": "BULK_DELETE_STUDENTS",
+    "details": "Hapus massal 2 siswa (1 permanen, 1 soft-delete riwayat ujian)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:05.978Z"
+  },
+  {
+    "id": "log-1795416845719-9jtrz",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 2 berhasil, 0 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:05.719Z"
+  },
+  {
+    "id": "log-1795416845584-r56r6",
+    "action": "EDIT_STUDENT",
+    "details": "Ubah siswa NIS: TST844823A",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:05.584Z"
+  },
+  {
+    "id": "log-1795416845465-ilui1",
+    "action": "ADD_STUDENT",
+    "details": "Tambah siswa: Test Temp A (NIS: TST844823A)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:54:05.465Z"
+  },
+  {
+    "id": "log-1795416810218-oist1",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 27 berhasil, 0 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:53:30.218Z"
+  },
+  {
+    "id": "log-1795416723107-o4504",
+    "action": "DELETE_ALL_STUDENTS",
+    "details": "Menghapus seluruh data siswa (44 siswa: 29 permanen, 15 soft-delete riwayat ujian)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:52:03.107Z"
+  },
+  {
+    "id": "log-1795416705088-3vcrl",
+    "action": "EDIT_STUDENT",
+    "details": "Ubah siswa NIS: 015B",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:51:45.088Z"
+  },
+  {
+    "id": "log-1795416698048-gdks8",
+    "action": "RESET_STUDENT_PASSWORD",
+    "details": "Atur ulang password siswa ADHIPATI KENZO IBRAHIM (NIS: 015B)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:51:38.048Z"
+  },
+  {
+    "id": "log-1795416694451-vkg8a",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:51:34.451Z"
+  },
+  {
+    "id": "log-1795415646943-0czvq",
+    "action": "DELETE_STUDENT",
+    "details": "Hapus siswa ID: 2mu6wNybnRSLvG92lfnd",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:06.943Z"
+  },
+  {
+    "id": "log-1795415646814-f0auw",
+    "action": "DELETE_STUDENT",
+    "details": "Hapus siswa ID: fKeP9Gb78P3PFjLqJ6aK",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:06.814Z"
+  },
+  {
+    "id": "log-1795415646599-t8h2b",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 1 berhasil, 1 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:06.599Z"
+  },
+  {
+    "id": "log-1795415646179-84sxg",
+    "action": "RESET_STUDENT_PASSWORD",
+    "details": "Atur ulang password siswa SISWA UJI COBA MANUAL (NIS: 098T624)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:06.179Z"
+  },
+  {
+    "id": "log-1795415645747-lbxl3",
+    "action": "ADD_STUDENT",
+    "details": "Tambah siswa: SISWA UJI COBA MANUAL (NIS: 098T624)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:05.747Z"
+  },
+  {
+    "id": "log-1795415645377-karvp",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:34:05.377Z"
+  },
+  {
+    "id": "log-1795414662401-xxike",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 1 berhasil, 0 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:17:42.401Z"
+  },
+  {
+    "id": "log-1795414661828-ycez5",
+    "action": "RESET_STUDENT_PASSWORD",
+    "details": "Atur ulang password siswa SISWA MANUAL TEST (NIS: 099MANUAL)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:17:41.828Z"
+  },
+  {
+    "id": "log-1795414661661-rz0mz",
+    "action": "ADD_STUDENT",
+    "details": "Tambah siswa: SISWA MANUAL TEST (NIS: 099MANUAL)",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:17:41.661Z"
+  },
+  {
+    "id": "log-1795414661497-q32ay",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-23T06:17:41.497Z"
+  },
+  {
+    "id": "log-1795414661354-v7feb",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-23T06:17:41.354Z"
+  },
+  {
+    "id": "log-1795413166932-6ment",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 0 berhasil, 1 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T05:52:46.932Z"
+  },
+  {
+    "id": "log-1795413166816-23xpn",
+    "action": "IMPORT_STUDENTS",
+    "details": "Import massal siswa: 1 berhasil, 1 gagal",
+    "user": "admin",
+    "timestamp": "2026-11-23T05:52:46.816Z"
+  },
+  {
+    "id": "log-1795413166621-pi1hk",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-23T05:52:46.621Z"
+  },
+  {
+    "id": "log-1795413166517-wbbvp",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-23T05:52:46.517Z"
+  },
+  {
+    "id": "log-1795079340107-ijohl",
+    "action": "DELETE_SECONDARY_ADMIN",
+    "details": "Menghapus akun Admin Kedua: pengawas_e2e_test",
+    "user": "admin",
+    "timestamp": "2026-11-19T09:09:00.107Z"
+  },
+  {
+    "id": "log-1795079339920-a5ge1",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (pengawas_e2e_test) — status Nonaktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T09:08:59.920Z"
+  },
+  {
+    "id": "log-1795079339366-zj4v6",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin pengawas_e2e_test (ADMIN_KEDUA) berhasil login",
+    "user": "pengawas_e2e_test",
+    "timestamp": "2026-11-19T09:08:59.366Z"
+  },
+  {
+    "id": "log-1795079338738-ikdc3",
+    "action": "CREATE_SECONDARY_ADMIN",
+    "details": "Membuat akun Admin Kedua: pengawas_e2e_test",
+    "user": "admin",
+    "timestamp": "2026-11-19T09:08:58.738Z"
+  },
+  {
+    "id": "log-1795079338424-gcyv5",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-19T09:08:58.424Z"
+  },
+  {
+    "id": "log-1795070383624-yhuif",
+    "action": "DELETE_SECONDARY_ADMIN",
+    "details": "Menghapus akun Admin Kedua: pengawas_baru",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:43.624Z"
+  },
+  {
+    "id": "log-1795070382729-am5hv",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (pengawas_baru) — status Aktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:42.729Z"
+  },
+  {
+    "id": "log-1795070382668-bv2wv",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (pengawas_baru) — status Nonaktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:42.668Z"
+  },
+  {
+    "id": "log-1795070382588-hmp64",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin pengawas_baru (ADMIN_KEDUA) berhasil login",
+    "user": "pengawas_baru",
+    "timestamp": "2026-11-19T06:39:42.588Z"
+  },
+  {
+    "id": "log-1795070382538-uj651",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (pengawas_baru) — status Aktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:42.538Z"
+  },
+  {
+    "id": "log-1795070382428-h2k4s",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin pengawas_baru (ADMIN_KEDUA) berhasil login",
+    "user": "pengawas_baru",
+    "timestamp": "2026-11-19T06:39:42.428Z"
+  },
+  {
+    "id": "log-1795070382397-dw1hg",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (pengawas_baru) — status Aktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:42.397Z"
+  },
+  {
+    "id": "log-1795070382255-gxtof",
+    "action": "CREATE_SECONDARY_ADMIN",
+    "details": "Membuat akun Admin Kedua: pengawas_uji",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:42.255Z"
+  },
+  {
+    "id": "log-1795070382139-yhw4i",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-19T06:39:42.139Z"
+  },
+  {
+    "id": "log-1795070381833-zuzk0",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-19T06:39:41.833Z"
+  },
+  {
+    "id": "log-1795064726913-sgkxl",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-19T05:05:26.913Z"
+  },
+  {
+    "id": "log-1795064726876-3c7k3",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (admin2) — status Aktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T05:05:26.876Z"
+  },
+  {
+    "id": "log-1795064726776-hkj3g",
+    "action": "UPDATE_SECONDARY_ADMIN",
+    "details": "Memperbarui akun Admin Kedua (admin2) — status Nonaktif",
+    "user": "admin",
+    "timestamp": "2026-11-19T05:05:26.776Z"
+  },
+  {
+    "id": "log-1795064726691-p3uma",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-19T05:05:26.691Z"
+  },
+  {
+    "id": "log-1795064726624-kmi5n",
+    "action": "CHANGE_PASSWORD",
+    "details": "Password akun admin2 berhasil diubah",
+    "user": "admin2",
+    "timestamp": "2026-11-19T05:05:26.624Z"
+  },
+  {
+    "id": "log-1795064726017-qb9vu",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin2 (ADMIN_KEDUA) berhasil login",
+    "user": "admin2",
+    "timestamp": "2026-11-19T05:05:26.017Z"
+  },
+  {
+    "id": "log-1795064725661-qlbis",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin (ADMIN_UTAMA) berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-19T05:05:25.661Z"
+  },
+  {
+    "id": "log-1794966435618-78q65",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-1794966435233-bazvt",
+    "user": "admin",
+    "timestamp": "2026-11-18T01:47:15.618Z"
+  },
+  {
+    "id": "log-1794966435293-at24s",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: Perhatikan gambar berikut:",
+    "user": "admin",
+    "timestamp": "2026-11-18T01:47:15.294Z"
+  },
+  {
+    "id": "log-1794966434993-btx7j",
+    "action": "QUESTION_IMAGE_UPLOADED",
+    "details": "Upload gambar soal test_soal.png (cbt_img_1794966434993_q4qzs8.png)",
+    "user": "admin",
+    "timestamp": "2026-11-18T01:47:14.993Z"
+  },
+  {
+    "id": "log-1794915790148-tu10l",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mtf-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:10.149Z"
+  },
+  {
+    "id": "log-1794915789951-o0evj",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-pgk-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:09.951Z"
+  },
+  {
+    "id": "log-1794915789752-8gu87",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-es-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:09.753Z"
+  },
+  {
+    "id": "log-1794915789502-khdtw",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-sa-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:09.502Z"
+  },
+  {
+    "id": "log-1794915789220-mmc79",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-tf-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:09.220Z"
+  },
+  {
+    "id": "log-1794915788949-h9iwp",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mc-1794915787160",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:08.949Z"
+  },
+  {
+    "id": "log-1794915787628-aotlz",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test MTF: Tentukan benar/salah perny",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.628Z"
+  },
+  {
+    "id": "log-1794915787579-6uo5z",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PGK: Pilih bilangan genap!",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.579Z"
+  },
+  {
+    "id": "log-1794915787504-4tjkf",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test Essay: Sebutkan 3 contoh energi",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.504Z"
+  },
+  {
+    "id": "log-1794915787420-8643r",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test IS: Ibu kota negara Indonesia a",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.420Z"
+  },
+  {
+    "id": "log-1794915787350-szril",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test BS: Air mendidih pada suhu 100 ",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.350Z"
+  },
+  {
+    "id": "log-1794915787259-q3if5",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PG: Hasil dari 8 x 7 adalah ...",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:43:07.259Z"
+  },
+  {
+    "id": "log-1794915759901-ze69s",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mtf-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:39.901Z"
+  },
+  {
+    "id": "log-1794915759659-ea3so",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-pgk-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:39.659Z"
+  },
+  {
+    "id": "log-1794915759444-yqjbf",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-es-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:39.444Z"
+  },
+  {
+    "id": "log-1794915759224-lcxyt",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-sa-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:39.224Z"
+  },
+  {
+    "id": "log-1794915759024-8h9do",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-tf-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:39.024Z"
+  },
+  {
+    "id": "log-1794915758749-iy877",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mc-1794915756751",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:38.749Z"
+  },
+  {
+    "id": "log-1794915757365-w2qwm",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test MTF: Tentukan benar/salah perny",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:37.365Z"
+  },
+  {
+    "id": "log-1794915757251-qg53y",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PGK: Pilih bilangan genap!",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:37.251Z"
+  },
+  {
+    "id": "log-1794915757096-uvhcd",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test Essay: Sebutkan 3 contoh energi",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:37.096Z"
+  },
+  {
+    "id": "log-1794915757017-py990",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test IS: Ibu kota negara Indonesia a",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:37.017Z"
+  },
+  {
+    "id": "log-1794915756911-2uwqm",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test BS: Air mendidih pada suhu 100 ",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:36.911Z"
+  },
+  {
+    "id": "log-1794915756785-9276v",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PG: Hasil dari 8 x 7 adalah ...",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:36.785Z"
+  },
+  {
+    "id": "log-1794915722425-nzmln",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mtf-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:02.425Z"
+  },
+  {
+    "id": "log-1794915722242-n4k2f",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-pgk-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:02.242Z"
+  },
+  {
+    "id": "log-1794915722020-azxg4",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-es-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:02.020Z"
+  },
+  {
+    "id": "log-1794915721813-n7sih",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-sa-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:01.813Z"
+  },
+  {
+    "id": "log-1794915721592-4dn14",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-tf-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:01.592Z"
+  },
+  {
+    "id": "log-1794915721334-cev6y",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-e2e-mc-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:01.334Z"
+  },
+  {
+    "id": "log-1794915720361-5thoe",
+    "action": "EDIT_QUESTION",
+    "details": "Ubah soal ID: q-e2e-mc-1794915719418",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:00.361Z"
+  },
+  {
+    "id": "log-1794915720201-qow8w",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test MTF: Tentukan benar/salah perny",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:00.201Z"
+  },
+  {
+    "id": "log-1794915720081-gxrcm",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PGK: Pilih bilangan genap!",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:42:00.081Z"
+  },
+  {
+    "id": "log-1794915719980-cm48b",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test Essay: Sebutkan 3 contoh energi",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:41:59.980Z"
+  },
+  {
+    "id": "log-1794915719852-o3xp2",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test IS: Ibu kota negara Indonesia s",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:41:59.852Z"
+  },
+  {
+    "id": "log-1794915719679-bldom",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test BS: Air mendidih pada suhu 100 ",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:41:59.679Z"
+  },
+  {
+    "id": "log-1794915719540-2x7sk",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: E2E Test PG: Hasil dari 8 x 7 adalah ...",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:41:59.540Z"
+  },
+  {
+    "id": "log-1794915457080-6jkcb",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: A",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:37:37.080Z"
+  },
+  {
+    "id": "log-1794914970476-eqdvk",
+    "action": "ADMIN_LOGIN",
+    "details": "Admin admin berhasil login",
+    "user": "admin",
+    "timestamp": "2026-11-17T11:29:30.476Z"
+  },
+  {
+    "id": "log-1794910947296-nc9b7",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-test-delete-path-1794910946994",
+    "user": "admin",
+    "timestamp": "2026-11-17T10:22:27.296Z"
+  },
+  {
+    "id": "log-1794910947064-ssdht",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: Soal uji coba hapus sementara B",
+    "user": "admin",
+    "timestamp": "2026-11-17T10:22:27.064Z"
+  },
+  {
+    "id": "log-1794910946931-je2f1",
+    "action": "DELETE_QUESTION",
+    "details": "Hapus soal ID: q-test-delete-1794910946480",
+    "user": "admin",
+    "timestamp": "2026-11-17T10:22:26.931Z"
+  },
+  {
+    "id": "log-1794910946610-tmsja",
+    "action": "ADD_QUESTION",
+    "details": "Tambah soal baru: Soal uji coba hapus sementara A",
+    "user": "admin",
+    "timestamp": "2026-11-17T10:22:26.610Z"
+  }
+]
