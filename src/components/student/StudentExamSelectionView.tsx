@@ -22,7 +22,7 @@ import {
 import { ConfirmModal } from '../common/ConfirmModal';
 import { downloadVerifiedExamResultPdf } from '../../lib/resultPdf';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { extractErrorMessage } from '../../lib/adminAuth';
+import { extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 
 interface AttemptResultSummary {
   attemptId?: string;
@@ -127,9 +127,9 @@ export const StudentExamSelectionView: React.FC = () => {
       const res = await fetch(`/api/student/exams?studentId=${encodeURIComponent(student.id)}`, {
         headers: { Accept: 'application/json' }
       });
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        const data = await res.json();
+      const parsed = await parseSafeJsonResponse<any>(res);
+      const data = parsed.data;
+      if (parsed.ok && data) {
         if (data?.serverTime) {
           const sTime = new Date(data.serverTime).getTime();
           if (!isNaN(sTime)) {
@@ -182,9 +182,9 @@ export const StudentExamSelectionView: React.FC = () => {
         const res = await fetch(`/api/student/exams?studentId=${encodeURIComponent(student.id)}`, {
           headers: { Accept: 'application/json' }
         });
-        const ct = res.headers.get('content-type') || '';
-        if (res.ok && ct.includes('application/json')) {
-          const data = await res.json();
+        const parsed = await parseSafeJsonResponse<any>(res);
+        const data = parsed.data;
+        if (parsed.ok && data) {
           if (!isMounted) return;
           if (data?.serverTime) {
             const sTime = new Date(data.serverTime).getTime();
@@ -234,23 +234,23 @@ export const StudentExamSelectionView: React.FC = () => {
           const data = d.data() as any;
           list.push({
             id: d.id,
-            title: data.title || data.judul || 'Ujian CBT',
-            code: data.code || data.kode || '',
-            subjectId: data.subjectId || '',
-            subjectName: data.subjectName || data.mataPelajaran || 'Mata Pelajaran',
-            description: data.description || data.petunjuk || '',
+            title: toSafeText(data.title || data.judul, 'Ujian CBT'),
+            code: toSafeText(data.code || data.kode, ''),
+            subjectId: toSafeText(data.subjectId, ''),
+            subjectName: toSafeText(data.subjectName || data.mataPelajaran, 'Mata Pelajaran'),
+            description: toSafeText(data.description || data.petunjuk, ''),
             durationMinutes: Number(data.durationMinutes) || 60,
             questionCount: Number(data.questionCount) || 0,
             selectedQuestionIds: data.selectedQuestionIds || data.questionIds || [],
             questionIds: data.questionIds || [],
             kkm: parseValidKkm(data.kkm),
             totalWeight: typeof data.totalWeight === 'number' ? data.totalWeight : undefined,
-            status: data.status || 'DRAFT',
+            status: toSafeText(data.status, 'DRAFT'),
             allowedClassIds: Array.isArray(data.allowedClassIds) ? data.allowedClassIds : [],
             maxAttempts: Number(data.maxAttempts) || 1,
             publishResults: data.publishResults !== false,
-            createdAt: data.createdAt || '',
-            updatedAt: data.updatedAt || ''
+            createdAt: toSafeText(data.createdAt, ''),
+            updatedAt: toSafeText(data.updatedAt, '')
           });
         });
         setExams(list);
@@ -268,7 +268,8 @@ export const StudentExamSelectionView: React.FC = () => {
         const map: Record<string, string> = {};
         snap.forEach(d => {
           const s = d.data() as any;
-          if (s?.name) map[d.id] = s.name;
+          const safeName = toSafeText(s?.name, '').trim();
+          if (safeName) map[d.id] = safeName;
         });
         setSubjectsMap(map);
       },
@@ -641,7 +642,7 @@ export const StudentExamSelectionView: React.FC = () => {
     setSelectingExamId(examItem.id);
     const res = await selectStudentExam(examItem.id);
     if (!res.success) {
-      setErrorMessage(res.error || 'Gagal memilih mata pelajaran ujian.');
+      setErrorMessage(extractErrorMessage(res.error, 'Gagal memilih mata pelajaran ujian.'));
     }
     setSelectingExamId(null);
   };
@@ -674,9 +675,9 @@ export const StudentExamSelectionView: React.FC = () => {
           examTitle: examItem.title
         }
       });
-      setPdfNotice(`Hasil nilai "${examItem.resolvedSubjectName}" berhasil diunduh: ${savedFilename}`);
+      setPdfNotice(`Hasil nilai "${toSafeText(examItem.resolvedSubjectName, 'Mata Pelajaran')}" berhasil diunduh: ${savedFilename}`);
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Gagal mencetak hasil nilai PDF.');
+      setErrorMessage(extractErrorMessage(err, 'Gagal mencetak hasil nilai PDF.'));
     } finally {
       setPrintingExamId(null);
     }
@@ -708,11 +709,11 @@ export const StudentExamSelectionView: React.FC = () => {
           <div className="flex items-center gap-3 sm:gap-4 ml-auto">
             <div className="text-right">
               <div className="text-sm font-bold text-slate-900 leading-tight">
-                {student.name}
+                {toSafeText(student.name, 'Siswa')}
               </div>
               <div className="text-xs text-slate-600 tabular-nums mt-0.5">
-                NIS: <span className="font-semibold text-slate-800">{student.nis}</span> •{' '}
-                <span className="font-semibold text-blue-900">{student.className}</span>
+                NIS: <span className="font-semibold text-slate-800">{toSafeText(student.nis, '-')}</span> •{' '}
+                <span className="font-semibold text-blue-900">{toSafeText(student.className, '-')}</span>
               </div>
             </div>
 
@@ -746,19 +747,19 @@ export const StudentExamSelectionView: React.FC = () => {
             <div>
               <span className="text-slate-500 font-medium block">Nama Siswa</span>
               <span className="font-bold text-slate-900 text-sm block mt-0.5 truncate max-w-[140px]">
-                {student.name}
+                {toSafeText(student.name, 'Siswa')}
               </span>
             </div>
             <div>
               <span className="text-slate-500 font-medium block">NIS</span>
               <span className="font-bold text-slate-900 text-sm font-mono tabular-nums block mt-0.5">
-                {student.nis}
+                {toSafeText(student.nis, '-')}
               </span>
             </div>
             <div>
               <span className="text-slate-500 font-medium block">Kelas</span>
               <span className="font-bold text-blue-900 text-sm block mt-0.5">
-                {student.className}
+                {toSafeText(student.className, '-')}
               </span>
             </div>
           </div>
@@ -782,7 +783,7 @@ export const StudentExamSelectionView: React.FC = () => {
         {pdfNotice && (
           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="flex-1 leading-relaxed">{pdfNotice}</div>
+            <div className="flex-1 leading-relaxed">{toSafeText(pdfNotice, '')}</div>
             <button
               type="button"
               onClick={() => setPdfNotice(null)}
@@ -822,7 +823,7 @@ export const StudentExamSelectionView: React.FC = () => {
                       </span>
                     </div>
                     <h2 className="text-lg sm:text-xl font-black text-white truncate">
-                      {unfinished.resolvedSubjectName} — {unfinished.title}
+                      {toSafeText(unfinished.resolvedSubjectName, 'Mata Pelajaran')} — {toSafeText(unfinished.title, 'Ujian CBT')}
                     </h2>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-blue-200 font-semibold">
                       <span className="tabular-nums">
@@ -1005,14 +1006,14 @@ export const StudentExamSelectionView: React.FC = () => {
                           ex.isActive || ex.hasCompleted ? 'text-slate-900' : 'text-slate-600'
                         }`}
                       >
-                        {ex.resolvedSubjectName}
+                        {toSafeText(ex.resolvedSubjectName, 'Mata Pelajaran')}
                       </h2>
                       <p
                         className={`text-sm font-semibold mt-1 leading-relaxed ${
                           ex.isActive || ex.hasCompleted ? 'text-blue-900' : 'text-slate-500'
                         }`}
                       >
-                        {ex.title}
+                        {toSafeText(ex.title, 'Ujian CBT')}
                       </p>
                     </div>
                   </div>

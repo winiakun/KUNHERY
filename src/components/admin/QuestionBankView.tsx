@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Question, Subject, QuestionType } from '../../types';
-import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 import {
   Plus,
   Search,
@@ -192,15 +192,12 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         setQuestions(list);
       },
       async (err) => {
-        console.warn('Firestore questions listener notice:', err.message);
+        console.warn('Firestore questions listener notice:', extractErrorMessage(err));
         try {
           const res = await adminFetch('/api/admin/questions');
-          const contentType = (res.headers.get('content-type') || '').toLowerCase();
-          if (res.ok && contentType.includes('application/json')) {
-            const data = await res.json();
-            if (data.success && data.questions) {
-              setQuestions(data.questions);
-            }
+          const parsed = await parseSafeJsonResponse(res);
+          if (parsed.isJson && parsed.ok && parsed.data?.success && Array.isArray(parsed.data?.questions)) {
+            setQuestions(parsed.data.questions);
           }
         } catch (apiErr) {
           console.error('Error fetching questions from server API:', apiErr);
@@ -213,7 +210,12 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
       snap => {
         const list: Subject[] = [];
         snap.forEach(d => {
-          list.push({ id: d.id, ...d.data() } as Subject);
+          const dData = d.data() || {};
+          list.push({
+            id: d.id,
+            ...dData,
+            name: toSafeText(dData.name, 'Mata Pelajaran')
+          } as Subject);
         });
         list.sort((a, b) => a.name.localeCompare(b.name));
         setSubjects(list);
@@ -670,18 +672,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(cleanUpdatePayload)
           });
-          const rawText = await res.text();
-          let data: any = null;
-          try {
-            data = rawText ? JSON.parse(rawText) : null;
-          } catch {
-            data = null;
-          }
+          const parsed = await parseSafeJsonResponse(res);
 
-          if (data !== null && typeof data === 'object') {
+          if (parsed.isJson && parsed.data && typeof parsed.data === 'object') {
             apiHandledJson = true;
-            if (!res.ok || data.success !== true) {
-              throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak pembaruan soal (HTTP ${res.status})`));
+            const data = parsed.data;
+            if (!parsed.ok || data.success !== true) {
+              throw new Error(extractErrorMessage(data?.error || data?.message || parsed.errorMessage, `Server menolak pembaruan soal (HTTP ${res.status})`));
             }
             firestoreSyncedOnServer = data.firestoreSynced === true;
             if (data.question) {
@@ -692,23 +689,23 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           if (apiHandledJson) {
             throw apiErr;
           }
-          console.warn('API update notice, continuing with direct Firestore update:', apiErr?.message);
+          console.warn('API update notice, continuing with direct Firestore update:', extractErrorMessage(apiErr));
         }
 
         let clientFirestoreSuccess = false;
-        let clientFirestoreError: Error | null = null;
+        let clientFirestoreError: any = null;
         if (!apiHandledJson || !firestoreSyncedOnServer) {
           try {
             await setDoc(doc(db, 'questions', targetId), cleanUpdatePayload, { merge: true });
             clientFirestoreSuccess = true;
           } catch (fbErr: any) {
             clientFirestoreError = fbErr;
-            console.warn('Firestore setDoc(merge) notice on edit:', fbErr?.message);
+            console.warn('Firestore setDoc(merge) notice on edit:', extractErrorMessage(fbErr));
           }
         }
 
         if (!apiHandledJson && !clientFirestoreSuccess) {
-          throw new Error(clientFirestoreError?.message || 'Gagal memperbarui soal ke database Firestore.');
+          throw new Error(extractErrorMessage(clientFirestoreError, 'Gagal memperbarui soal ke database Firestore.'));
         }
 
         const mergedLocal = (savedQuestion || { ...editingQuestion, ...cleanUpdatePayload, id: targetId }) as Question;
@@ -719,12 +716,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         if (apiHandledJson) {
           try {
             const refreshRes = await adminFetch('/api/admin/questions', { headers: { Accept: 'application/json' } });
-            const refreshType = (refreshRes.headers.get('content-type') || '').toLowerCase();
-            if (refreshRes.ok && refreshType.includes('application/json')) {
-              const refreshData = await refreshRes.json();
-              if (refreshData?.success && Array.isArray(refreshData.questions)) {
-                setQuestions(refreshData.questions);
-              }
+            const refreshParsed = await parseSafeJsonResponse(refreshRes);
+            if (refreshParsed.isJson && refreshParsed.ok && refreshParsed.data?.success && Array.isArray(refreshParsed.data.questions)) {
+              setQuestions(refreshParsed.data.questions);
             }
           } catch {
             // ignore background refresh
@@ -751,18 +745,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(newPayload)
           });
-          const rawText = await res.text();
-          let data: any = null;
-          try {
-            data = rawText ? JSON.parse(rawText) : null;
-          } catch {
-            data = null;
-          }
+          const parsed = await parseSafeJsonResponse(res);
 
-          if (data !== null && typeof data === 'object') {
+          if (parsed.isJson && parsed.data && typeof parsed.data === 'object') {
             apiHandledJson = true;
-            if (!res.ok || data.success !== true) {
-              throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak penambahan soal (HTTP ${res.status})`));
+            const data = parsed.data;
+            if (!parsed.ok || data.success !== true) {
+              throw new Error(extractErrorMessage(data?.error || data?.message || parsed.errorMessage, `Server menolak penambahan soal (HTTP ${res.status})`));
             }
             firestoreSyncedOnServer = data.firestoreSynced === true;
             if (data.question) {
@@ -773,28 +762,28 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           if (apiHandledJson) {
             throw apiErr;
           }
-          console.warn('API save notice, falling back to direct Firestore:', apiErr?.message);
+          console.warn('API save notice, falling back to direct Firestore:', extractErrorMessage(apiErr));
         }
 
         // 2. Ensure Firestore document exists (authoritative when API is static or server Firestore write failed)
         let clientFirestoreSuccess = false;
-        let clientFirestoreError: Error | null = null;
+        let clientFirestoreError: any = null;
         if (!apiHandledJson || !firestoreSyncedOnServer) {
           try {
             await setDoc(doc(db, 'questions', newId), newPayload);
             clientFirestoreSuccess = true;
           } catch (fbErr: any) {
             clientFirestoreError = fbErr;
-            console.warn('Firestore setDoc notice on creation:', fbErr?.message);
+            console.warn('Firestore setDoc notice on creation:', extractErrorMessage(fbErr));
           }
         }
 
         if (!apiHandledJson && !clientFirestoreSuccess) {
-          throw new Error(clientFirestoreError?.message || 'Gagal menyimpan soal ke database Firestore.');
+          throw new Error(extractErrorMessage(clientFirestoreError, 'Gagal menyimpan soal ke database Firestore.'));
         }
 
         if (apiHandledJson && !firestoreSyncedOnServer && !clientFirestoreSuccess && clientFirestoreError) {
-          console.warn('Saved in server store but Firestore sync failed:', clientFirestoreError.message);
+          console.warn('Saved in server store but Firestore sync failed:', extractErrorMessage(clientFirestoreError));
         }
 
         const createdRecord = (savedQuestion || newPayload) as Question;
@@ -809,12 +798,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         if (apiHandledJson) {
           try {
             const refreshRes = await adminFetch('/api/admin/questions', { headers: { Accept: 'application/json' } });
-            const refreshType = (refreshRes.headers.get('content-type') || '').toLowerCase();
-            if (refreshRes.ok && refreshType.includes('application/json')) {
-              const refreshData = await refreshRes.json();
-              if (refreshData?.success && Array.isArray(refreshData.questions)) {
-                setQuestions(refreshData.questions);
-              }
+            const refreshParsed = await parseSafeJsonResponse(refreshRes);
+            if (refreshParsed.isJson && refreshParsed.ok && refreshParsed.data?.success && Array.isArray(refreshParsed.data.questions)) {
+              setQuestions(refreshParsed.data.questions);
             }
           } catch {
             // ignore background refresh
@@ -822,7 +808,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         }
       }
     } catch (err: any) {
-      onShowToast('Gagal menyimpan soal: ' + (err?.message || 'Terjadi kesalahan saat menyimpan'), 'error');
+      onShowToast('Gagal menyimpan soal: ' + extractErrorMessage(err, 'Terjadi kesalahan saat menyimpan'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -875,29 +861,23 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           headers: { Accept: 'application/json' }
         });
 
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        const rawText = await res.text();
-        let data: any = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : null;
-        } catch {
-          data = null;
-        }
+        const parsed = await parseSafeJsonResponse(res);
 
-        if (data !== null && typeof data === 'object') {
+        if (parsed.isJson && parsed.data && typeof parsed.data === 'object') {
           // Real JSON response from API server
           apiHandledJson = true;
-          if (!res.ok || data.success !== true) {
+          const data = parsed.data;
+          if (!parsed.ok || data.success !== true) {
             throw new Error(
               extractErrorMessage(
-                data?.error || data?.message,
+                data?.error || data?.message || parsed.errorMessage,
                 `Server menolak penghapusan soal (HTTP ${res.status})`
               )
             );
           }
         } else {
           // Non-JSON response (e.g. static hosting SPA fallback returning index.html with HTTP 200)
-          nonJsonFallbackReason = `Endpoint API mengembalikan respons non-JSON (HTTP ${res.status}${contentType ? `, ${contentType}` : ''})`;
+          nonJsonFallbackReason = parsed.errorMessage || `Endpoint API mengembalikan respons non-JSON (HTTP ${res.status})`;
           console.warn('DELETE /api/admin/questions returned non-JSON, switching to direct Firestore deletion:', nonJsonFallbackReason);
         }
       } catch (apiErr: any) {
@@ -905,20 +885,20 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         if (apiHandledJson) {
           throw apiErr;
         }
-        nonJsonFallbackReason = apiErr?.message || 'Endpoint API tidak dapat dijangkau';
+        nonJsonFallbackReason = extractErrorMessage(apiErr, 'Endpoint API tidak dapat dijangkau');
         console.warn('API delete unreachable, falling back to direct Firestore deletion:', nonJsonFallbackReason);
       }
 
       // 2. Direct Firestore deletion (authoritative when API is in static/non-JSON mode, idempotent verification otherwise)
       let directFirestoreDeleted = false;
-      let directFirestoreError: Error | null = null;
+      let directFirestoreError: any = null;
 
       for (const id of Array.from(allTargetIds)) {
         try {
           await deleteDoc(doc(db, 'questions', id));
           directFirestoreDeleted = true;
         } catch (fbErr: any) {
-          console.warn(`Direct Firestore deleteDoc notice for ${id}:`, fbErr?.message);
+          console.warn(`Direct Firestore deleteDoc notice for ${id}:`, extractErrorMessage(fbErr));
           if (!directFirestoreError) directFirestoreError = fbErr;
         }
       }
@@ -979,7 +959,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
 
         if (!directFirestoreDeleted && directFirestoreError) {
           throw new Error(
-            `${directFirestoreError.message || 'Gagal menghapus soal dari Firestore'} (${nonJsonFallbackReason})`
+            `${extractErrorMessage(directFirestoreError, 'Gagal menghapus soal dari Firestore')} (${nonJsonFallbackReason})`
           );
         }
       }
@@ -1005,12 +985,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           const refreshRes = await adminFetch('/api/admin/questions', {
             headers: { Accept: 'application/json' }
           });
-          const refreshType = (refreshRes.headers.get('content-type') || '').toLowerCase();
-          if (refreshRes.ok && refreshType.includes('application/json')) {
-            const refreshData = await refreshRes.json();
-            if (refreshData?.success && Array.isArray(refreshData.questions)) {
-              setQuestions(refreshData.questions);
-            }
+          const refreshParsed = await parseSafeJsonResponse(refreshRes);
+          if (refreshParsed.isJson && refreshParsed.ok && refreshParsed.data?.success && Array.isArray(refreshParsed.data.questions)) {
+            setQuestions(refreshParsed.data.questions);
           }
         } catch (refreshErr) {
           console.error('Error refreshing questions list after deletion:', refreshErr);
@@ -1024,7 +1001,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
       setQuestionToDelete(null);
     } catch (err: any) {
       console.error('handleDeleteQuestion error:', err);
-      onShowToast('Gagal menghapus butir soal: ' + (err.message || 'Terjadi kesalahan sistem'), 'error');
+      onShowToast('Gagal menghapus butir soal: ' + extractErrorMessage(err, 'Terjadi kesalahan sistem'), 'error');
       setShowDeleteModal(false);
       setQuestionToDelete(null);
     } finally {
@@ -1056,23 +1033,18 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify(duplicatedPayload)
         });
-        const rawText = await res.text();
-        let data: any = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : null;
-        } catch {
-          data = null;
-        }
-        if (data !== null && typeof data === 'object') {
+        const parsed = await parseSafeJsonResponse(res);
+        if (parsed.isJson && parsed.data && typeof parsed.data === 'object') {
           apiHandledJson = true;
-          if (!res.ok || data.success !== true) {
-            throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak duplikasi soal (HTTP ${res.status})`));
+          const data = parsed.data;
+          if (!parsed.ok || data.success !== true) {
+            throw new Error(extractErrorMessage(data?.error || data?.message || parsed.errorMessage, `Server menolak duplikasi soal (HTTP ${res.status})`));
           }
           firestoreSyncedOnServer = data.firestoreSynced === true;
         }
       } catch (apiErr: any) {
         if (apiHandledJson) throw apiErr;
-        console.warn('Duplicate API notice:', apiErr?.message);
+        console.warn('Duplicate API notice:', extractErrorMessage(apiErr));
       }
 
       let clientFirestoreSaved = false;
@@ -1092,12 +1064,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         if (apiHandledJson) {
           try {
             const refreshRes = await adminFetch('/api/admin/questions', { headers: { Accept: 'application/json' } });
-            const refreshType = (refreshRes.headers.get('content-type') || '').toLowerCase();
-            if (refreshRes.ok && refreshType.includes('application/json')) {
-              const refreshData = await refreshRes.json();
-              if (refreshData.success && refreshData.questions) {
-                setQuestions(refreshData.questions);
-              }
+            const refreshParsed = await parseSafeJsonResponse(refreshRes);
+            if (refreshParsed.isJson && refreshParsed.ok && refreshParsed.data?.success && Array.isArray(refreshParsed.data.questions)) {
+              setQuestions(refreshParsed.data.questions);
             }
           } catch {
             // ignore
@@ -1107,7 +1076,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         onShowToast('Gagal menduplikasi soal ke database', 'error');
       }
     } catch (err: any) {
-      onShowToast('Gagal menduplikasi soal: ' + (err.message || 'Kesalahan sistem'), 'error');
+      onShowToast('Gagal menduplikasi soal: ' + extractErrorMessage(err, 'Kesalahan sistem'), 'error');
     } finally {
       setIsDuplicating(false);
     }
@@ -1132,7 +1101,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           setImportErrors([{ row: 0, reason: 'Root JSON harus berupa array [] objek soal' }]);
         }
       } catch (e: any) {
-        setImportErrors([{ row: 0, reason: 'Format JSON tidak valid: ' + e.message }]);
+        setImportErrors([{ row: 0, reason: 'Format JSON tidak valid: ' + extractErrorMessage(e, 'Syntax JSON salah') }]);
       }
     } else {
       // CSV parser
@@ -1180,15 +1149,16 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           defaultGradeLevel: 6
         })
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.isJson ? parsed.data : null;
       setIsImporting(false);
 
-      if (res.ok && data.success) {
+      if (parsed.isJson && parsed.ok && data?.success) {
         onShowToast(
-          `Impor soal selesai! Berhasil: ${data.successCount}, Gagal: ${data.errorCount}`,
-          data.errorCount > 0 ? 'warning' : 'success'
+          `Impor soal selesai! Berhasil: ${Number(data.successCount) || 0}, Gagal: ${Number(data.errorCount) || 0}`,
+          Number(data.errorCount) > 0 ? 'warning' : 'success'
         );
-        if (data.errors && data.errors.length > 0) {
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
           setImportErrors(data.errors);
         } else {
           setShowImportModal(false);
@@ -1196,7 +1166,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           setParsedImportRows([]);
         }
       } else {
-        onShowToast(extractErrorMessage(data?.error, 'Gagal memproses impor'), 'error');
+        onShowToast(extractErrorMessage(data?.error || parsed.errorMessage, 'Gagal memproses impor'), 'error');
       }
     } catch (err: any) {
       setIsImporting(false);
@@ -1224,8 +1194,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
   // Filter questions
   const filteredQuestions = questions.filter(q => {
     const matchSearch =
-      q.questionText.toLowerCase().includes(search.toLowerCase()) ||
-      q.subjectName?.toLowerCase().includes(search.toLowerCase());
+      toSafeText(q.questionText, '').toLowerCase().includes(search.toLowerCase()) ||
+      toSafeText(q.subjectName, '').toLowerCase().includes(search.toLowerCase());
     const matchSubject = selectedSubjectId === 'ALL' || q.subjectId === selectedSubjectId;
     const matchGrade = selectedGrade === 'ALL' || String(q.gradeLevel) === selectedGrade;
     const matchType = selectedType === 'ALL' || q.type === selectedType;
@@ -1362,7 +1332,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
             <option value="ALL">Semua Mapel</option>
             {subjects.map(s => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {toSafeText(s.name, 'Mapel')}
               </option>
             ))}
           </select>
@@ -1540,7 +1510,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                       <span>{isDuplicating ? 'Menduplikasi...' : 'Duplikasi Soal'}</span>
                     </button>
                     <span className="text-xs text-slate-500 font-medium hidden sm:inline">
-                      {activeQuestion.subjectName || 'Mapel'} · Kelas {activeQuestion.gradeLevel} · Bobot {activeQuestion.weight} Poin
+                      {toSafeText(activeQuestion.subjectName, 'Mapel') || 'Mapel'} · Kelas {toSafeText(activeQuestion.gradeLevel, '-')} · Bobot {toSafeText(activeQuestion.weight, '0')} Poin
                     </span>
                   </div>
 
@@ -1701,11 +1671,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                     <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-200 text-xs space-y-1.5">
                       <span className="font-bold text-sky-900 block">Kunci Jawaban Singkat:</span>
                       <div className="font-mono font-bold text-sky-800 bg-white px-3 py-2 rounded-lg border border-sky-200 inline-block">
-                        {activeQuestion.correctAnswer}
+                        {toSafeText(activeQuestion.correctAnswer, '-')}
                       </div>
                       {activeQuestion.acceptedAnswers && activeQuestion.acceptedAnswers.length > 0 && (
                         <div className="text-slate-600 pt-1">
-                          Variasi diterima: <span className="font-semibold">{activeQuestion.acceptedAnswers.join(', ')}</span>
+                          Variasi diterima: <span className="font-semibold">{activeQuestion.acceptedAnswers.map(a => toSafeText(a, '')).filter(Boolean).join(', ')}</span>
                         </div>
                       )}
                     </div>
@@ -1716,16 +1686,16 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                     <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5">
                       <span className="font-bold text-amber-900 block">Pedoman Penskoran / Rubrik Esai:</span>
                       <p className="text-slate-800 whitespace-pre-line leading-relaxed">
-                        {activeQuestion.rubric || activeQuestion.correctAnswer || 'Dinilai secara manual oleh guru.'}
+                        {toSafeText(activeQuestion.rubric || activeQuestion.correctAnswer, 'Dinilai secara manual oleh guru.') || 'Dinilai secara manual oleh guru.'}
                       </p>
                     </div>
                   )}
 
                   {/* Optional Explanation */}
-                  {activeQuestion.explanation && (
+                  {toSafeText(activeQuestion.explanation, '') && (
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
                       <strong className="text-slate-900 block mb-1">Pembahasan:</strong>
-                      {activeQuestion.explanation}
+                      {toSafeText(activeQuestion.explanation, '')}
                     </div>
                   )}
                 </div>
@@ -1766,14 +1736,14 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                     <span>
                       Kunci:{' '}
                       <strong className="font-mono text-emerald-700">
-                        {activeQuestion.correctAnswers
-                          ? activeQuestion.correctAnswers.join(', ')
-                          : activeQuestion.correctAnswer || '-'}
+                        {Array.isArray(activeQuestion.correctAnswers)
+                          ? activeQuestion.correctAnswers.map(a => toSafeText(a, '')).filter(Boolean).join(', ')
+                          : toSafeText(activeQuestion.correctAnswer, '-')}
                       </strong>
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      Bobot: <strong className="text-slate-900">{activeQuestion.weight} Poin</strong>
+                      Bobot: <strong className="text-slate-900">{toSafeText(activeQuestion.weight, '0')} Poin</strong>
                     </span>
                   </div>
                 </div>
@@ -1892,13 +1862,13 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
               <div className="space-y-2 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-7 h-7 rounded-lg bg-slate-900 text-white font-mono text-xs font-bold flex items-center justify-center">
-                    {q.questionNumber || (currentPage - 1) * pageSize + idx + 1}
+                    {toSafeText(q.questionNumber, '') || (currentPage - 1) * pageSize + idx + 1}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 font-bold text-xs border border-blue-200/60">
-                    {q.subjectName || 'Mapel'}
+                    {toSafeText(q.subjectName, 'Mapel') || 'Mapel'}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-xs">
-                    Kelas {q.gradeLevel}
+                    Kelas {toSafeText(q.gradeLevel, '-')}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-md text-xs font-bold ${
@@ -2001,7 +1971,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                 <div className="text-xs text-slate-500 pt-1 flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-slate-700">Kunci Jawaban:</span>
                   <span className="font-mono font-bold text-emerald-700 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200">
-                    {q.correctAnswers ? q.correctAnswers.join(', ') : q.correctAnswer}
+                    {Array.isArray(q.correctAnswers)
+                      ? q.correctAnswers.map(a => toSafeText(a, '')).filter(Boolean).join(', ')
+                      : toSafeText(q.correctAnswer, '-')}
                   </span>
                   {q.type === 'COMPLEX_MULTIPLE_CHOICE' && (
                     <span className="text-[11px] px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-semibold">
@@ -2143,7 +2115,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                     <option value="">-- Pilih Mata Pelajaran --</option>
                     {subjects.map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.name}
+                        {toSafeText(s.name, 'Mapel')}
                       </option>
                     ))}
                   </select>
@@ -2784,10 +2756,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                         {parsedImportRows.map((r, i) => (
                           <tr key={i} className="hover:bg-slate-50">
                             <td className="p-2 font-mono text-slate-400">{i + 1}</td>
-                            <td className="p-2 font-medium truncate max-w-xs">{r.questionText}</td>
-                            <td className="p-2">{r.type}</td>
-                            <td className="p-2 font-mono font-bold text-emerald-700">{r.correctAnswer}</td>
-                            <td className="p-2 font-mono">{r.weight}</td>
+                            <td className="p-2 font-medium truncate max-w-xs">{toSafeText(r.questionText, '-')}</td>
+                            <td className="p-2">{toSafeText(r.type, '-')}</td>
+                            <td className="p-2 font-mono font-bold text-emerald-700">{toSafeText(r.correctAnswer, '-')}</td>
+                            <td className="p-2 font-mono">{toSafeText(r.weight, '0')}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2844,7 +2816,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                 <span className="text-[10px] font-bold text-amber-300 uppercase tracking-widest block">
                   PRATINJAU TAMPILAN CBT
                 </span>
-                <h4 className="text-base font-extrabold">{previewQuestion.subjectName}</h4>
+                <h4 className="text-base font-extrabold">{toSafeText(previewQuestion.subjectName, 'Mata Pelajaran')}</h4>
               </div>
               <button
                 type="button"
@@ -2930,11 +2902,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                 <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs">
                   <span className="font-bold text-sky-900 block mb-1">Kunci Jawaban Singkat:</span>
                   <span className="font-mono font-bold text-sky-800 bg-white px-2 py-1 rounded border border-sky-200">
-                    {previewQuestion.correctAnswer}
+                    {toSafeText(previewQuestion.correctAnswer, '-')}
                   </span>
                   {previewQuestion.acceptedAnswers && previewQuestion.acceptedAnswers.length > 0 && (
                     <div className="mt-2 text-slate-600">
-                      Variasi diterima: {previewQuestion.acceptedAnswers.join(', ')}
+                      Variasi diterima: {previewQuestion.acceptedAnswers.map(a => toSafeText(a, '')).filter(Boolean).join(', ')}
                     </div>
                   )}
                 </div>
@@ -3009,10 +2981,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                 </div>
               )}
 
-              {previewQuestion.explanation && (
+              {toSafeText(previewQuestion.explanation, '') && (
                 <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
                   <strong className="block mb-1">Pembahasan:</strong>
-                  {previewQuestion.explanation}
+                  {toSafeText(previewQuestion.explanation, '')}
                 </div>
               )}
 

@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Attempt, Exam, SchoolClass } from '../../types';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 import {
   BarChart3,
   Download,
@@ -125,11 +125,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
         const d = snap.data();
         setSchoolProfile(prev => ({
           ...prev,
-          schoolName: d.schoolName || prev.schoolName,
-          schoolNpsn: d.schoolNpsn || prev.schoolNpsn,
-          schoolAddress: d.schoolAddress || prev.schoolAddress,
-          principalName: d.principalName || prev.principalName,
-          principalNip: d.principalNip || prev.principalNip
+          schoolName: toSafeText(d.schoolName, '') || prev.schoolName,
+          schoolNpsn: toSafeText(d.schoolNpsn, '') || prev.schoolNpsn,
+          schoolAddress: toSafeText(d.schoolAddress, '') || prev.schoolAddress,
+          principalName: toSafeText(d.principalName, '') || prev.principalName,
+          principalNip: toSafeText(d.principalNip, '') || prev.principalNip
         }));
       }
     });
@@ -145,8 +145,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
   // Filter attempts
   const filteredAttempts = attempts.filter(att => {
     const matchSearch =
-      att.studentName?.toLowerCase().includes(search.toLowerCase()) ||
-      att.studentNis?.toLowerCase().includes(search.toLowerCase());
+      toSafeText(att.studentName, '').toLowerCase().includes(search.toLowerCase()) ||
+      toSafeText(att.studentNis, '').toLowerCase().includes(search.toLowerCase());
     const matchExam = selectedExamId === 'ALL' || att.examId === selectedExamId;
     const matchClass = selectedClassId === 'ALL' || att.classId === selectedClassId;
 
@@ -210,8 +210,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
     try {
       const res = await adminFetch(url);
       if (!res.ok) {
-        const errData = await res.json().catch(() => null);
-        onShowToast(extractErrorMessage(errData?.error, 'Gagal mengekspor laporan CSV.'), 'error');
+        const parsed = await parseSafeJsonResponse<any>(res);
+        onShowToast(
+          parsed.errorMessage || extractErrorMessage(parsed.data?.error, 'Gagal mengekspor laporan CSV.'),
+          'error'
+        );
         return;
       }
       const blob = await res.blob();
@@ -248,7 +251,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
             <option value="ALL">Semua Ujian ({exams.length})</option>
             {exams.map(ex => (
               <option key={ex.id} value={ex.id}>
-                {ex.title}
+                {toSafeText(ex.title, 'Ujian CBT')}
               </option>
             ))}
           </select>
@@ -262,7 +265,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
             <option value="ALL">Semua Kelas</option>
             {classes.map(c => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {toSafeText(c.name, 'Kelas')}
               </option>
             ))}
           </select>
@@ -407,10 +410,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
               LAPORAN REKAPITULASI NILAI UJIAN BERBASIS KOMPUTER (CBT)
             </h2>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              {selectedExamId !== 'ALL' && currentExam ? `Ujian: ${currentExam.title}` : 'Semua Ujian'}
+              {selectedExamId !== 'ALL' && currentExam ? `Ujian: ${toSafeText(currentExam.title, '-')}` : 'Semua Ujian'}
               {' • '}
               {selectedClassId !== 'ALL'
-                ? `Kelas: ${classes.find(c => c.id === selectedClassId)?.name || '-'}`
+                ? `Kelas: ${toSafeText(classes.find(c => c.id === selectedClassId)?.name, '-')}`
                 : 'Semua Kelas'}
               {search.trim() ? ` • Filter Pencarian: "${search.trim()}"` : ''}
             </p>
@@ -485,22 +488,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
                         {idx + 1}
                       </td>
                       <td className="py-2 px-3 font-mono font-bold text-slate-900 print:py-1.5 print:px-2.5 print:border print:border-slate-400 whitespace-nowrap">
-                        {att.studentNis}
+                        {toSafeText(att.studentNis, '-')}
                       </td>
                       <td className="py-2 px-3 font-semibold text-slate-800 print:py-1.5 print:px-2.5 print:border print:border-slate-400 print:text-slate-950">
-                        {att.studentName}
+                        {toSafeText(att.studentName, 'Siswa')}
                       </td>
                       <td className="py-2 px-3 print:py-1.5 print:px-2.5 print:border print:border-slate-400 print:text-slate-900 whitespace-nowrap">
-                        {att.className}
+                        {toSafeText(att.className, '-')}
                       </td>
                       <td className="py-2 px-3 print:py-1.5 print:px-2.5 print:border print:border-slate-400 print:text-slate-900">
-                        {linkedExam?.subjectName || att.subjectName}
+                        {toSafeText(linkedExam?.subjectName || att.subjectName, '-')}
                       </td>
                       <td className="py-2 px-3 text-center font-mono print:py-1.5 print:px-2.5 print:border print:border-slate-400 print:text-slate-900 whitespace-nowrap">
                         {answeredCount}/{totalQuestions}
                       </td>
-                      <td className="py-2 px-3 text-center font-mono print:hidden">{att.objectiveScore ?? 0}</td>
-                      <td className="py-2 px-3 text-center font-mono print:hidden">{att.manualScore ?? 0}</td>
+                      <td className="py-2 px-3 text-center font-mono print:hidden">{toSafeText(att.objectiveScore ?? 0, '0')}</td>
+                      <td className="py-2 px-3 text-center font-mono print:hidden">{toSafeText(att.manualScore ?? 0, '0')}</td>
                       <td className="py-2 px-3 text-center font-mono font-bold text-blue-950 print:hidden">
                         {att.status === 'GRADED' ? (
                           <span>
@@ -510,7 +513,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
                         ) : '-'}
                       </td>
                       <td className="py-2 px-3 text-center font-mono font-black text-slate-950 text-sm print:text-xs print:py-1.5 print:px-2.5 print:border print:border-slate-400">
-                        {att.status === 'GRADED' ? grade : '-'}
+                        {att.status === 'GRADED' ? toSafeText(grade, '0') : '-'}
                       </td>
                       <td className="py-2 px-3 text-center font-mono font-bold print:hidden">
                         {examKkm !== null ? (
@@ -551,11 +554,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
           <div className="space-y-16">
             <p>
               Mengetahui,<br />
-              <strong>Kepala {schoolProfile.schoolName}</strong>
+              <strong>Kepala {toSafeText(schoolProfile.schoolName, 'SDN Tanjungrejo 2')}</strong>
             </p>
             <div>
-              <p className="font-bold underline text-slate-900">{schoolProfile.principalName}</p>
-              <p className="text-slate-500 text-[11px]">NIP. {schoolProfile.principalNip || '-'}</p>
+              <p className="font-bold underline text-slate-900">{toSafeText(schoolProfile.principalName, '-')}</p>
+              <p className="text-slate-500 text-[11px]">NIP. {toSafeText(schoolProfile.principalNip, '-')}</p>
             </div>
           </div>
 

@@ -7,6 +7,17 @@ export const config = {
   }
 };
 
+function extractVercelHandlerError(err: any, fallback = 'Server error'): string {
+  if (!err) return fallback;
+  if (typeof err === 'string') return err;
+  if (typeof err === 'object') {
+    if (typeof err.message === 'string' && err.message.trim()) return err.message.trim();
+    if (typeof err.error === 'string' && err.error.trim()) return err.error.trim();
+    if (err.code) return `Error ${String(err.code)}`;
+  }
+  return fallback;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
     const parsedUrl = new URL(req.url || '/api', 'http://localhost');
@@ -41,7 +52,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.end(
         JSON.stringify({
           success: false,
-          error: 'Terjadi gangguan pada server: ' + (err?.message || 'Server error')
+          error: 'Terjadi gangguan pada server: ' + extractVercelHandlerError(err, 'Server error')
         })
       );
     }

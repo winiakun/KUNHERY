@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessAdminTab, isPrimaryAdmin, extractErrorMessage } from '../../lib/adminAuth';
+import { canAccessAdminTab, isPrimaryAdmin, extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 import {
   LayoutDashboard,
   Users,
@@ -197,8 +197,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         <div className="p-4 border-t border-slate-800 bg-slate-950/60 space-y-2">
           <div className="flex items-center justify-between mb-1 px-1 gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white truncate">{adminUser?.displayName || 'Administrator'}</p>
-              <p className="text-[11px] text-slate-400 truncate">@{adminUser?.username || 'admin'}</p>
+              <p className="text-xs font-bold text-white truncate">{toSafeText(adminUser?.displayName, 'Administrator')}</p>
+              <p className="text-[11px] text-slate-400 truncate">@{toSafeText(adminUser?.username, 'admin')}</p>
             </div>
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${
@@ -242,7 +242,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 <KeyRound className="w-5 h-5 text-amber-400" />
                 <div>
                   <h3 className="text-sm font-extrabold">Ubah Password Akun</h3>
-                  <p className="text-[11px] text-slate-300">@{adminUser?.username}</p>
+                  <p className="text-[11px] text-slate-300">@{toSafeText(adminUser?.username, 'admin')}</p>
                 </div>
               </div>
               <button

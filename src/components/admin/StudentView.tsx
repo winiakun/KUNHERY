@@ -19,6 +19,7 @@ import {
   saveStoredAdminSession,
   getStoredAdminSession,
   extractErrorMessage,
+  toSafeText,
   type SafeJsonResult
 } from '../../lib/adminAuth';
 import { useAuth } from '../../context/AuthContext';
@@ -81,20 +82,21 @@ function mapFirestoreStudentDoc(
   d: Record<string, any>,
   cachedDisplayPassword?: string | null
 ): Student {
-  const nis = String(d.nis ?? '').trim();
-  const name = String(d.name ?? d.nama ?? '').trim();
-  const classId = String(d.classId ?? d.kelasId ?? '').trim();
-  const className = String(d.className ?? d.kelas ?? 'Kelas').trim();
-  const genderRaw = String(d.gender ?? d.jenisKelamin ?? 'L').trim().toUpperCase();
+  const nis = toSafeText(d.nis, '').trim();
+  const name = toSafeText(d.name ?? d.nama, '').trim();
+  const classId = toSafeText(d.classId ?? d.kelasId, '').trim();
+  const className = toSafeText(d.className ?? d.kelas, 'Kelas').trim() || 'Kelas';
+  const genderRaw = toSafeText(d.gender ?? d.jenisKelamin, 'L').trim().toUpperCase();
   const gender: 'L' | 'P' = genderRaw === 'P' ? 'P' : 'L';
   const isActive = d.isActive !== false;
-  const legacyPlain =
-    typeof d.password === 'string' && d.password.trim() ? d.password.trim() : null;
+  const legacyPlain = toSafeText(d.password, '').trim() || null;
   const displayPassword =
-    cachedDisplayPassword !== undefined ? cachedDisplayPassword : legacyPlain;
+    cachedDisplayPassword !== undefined
+      ? toSafeText(cachedDisplayPassword, '').trim() || null
+      : legacyPlain;
 
   return {
-    id: docId,
+    id: toSafeText(docId, ''),
     nis,
     name,
     classId,
@@ -104,8 +106,8 @@ function mapFirestoreStudentDoc(
     isActive,
     displayPassword,
     needsPasswordReset: !displayPassword,
-    createdAt: String(d.createdAt || ''),
-    updatedAt: d.updatedAt ? String(d.updatedAt) : undefined
+    createdAt: toSafeText(d.createdAt, ''),
+    updatedAt: d.updatedAt ? toSafeText(d.updatedAt, '') || undefined : undefined
   };
 }
 
@@ -249,7 +251,15 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       }
 
       if (parsed.isJson && parsed.ok && Array.isArray(parsed.data?.students)) {
-        const serverList: Student[] = parsed.data.students;
+        const serverList: Student[] = parsed.data.students.map((raw: any) =>
+          mapFirestoreStudentDoc(
+            toSafeText(raw?.id, ''),
+            raw || {},
+            raw?.displayPassword !== undefined
+              ? toSafeText(raw.displayPassword, '').trim() || null
+              : undefined
+          )
+        );
         cacheDisplayPasswords(serverList);
         setStudents(prev => {
           // If Firestore snapshot already loaded, merge decrypted passwords by id/nis so counts always match Firestore
@@ -311,7 +321,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         fetchStudentsFromServer();
       },
       err => {
-        console.warn('Firestore students listener notice:', err.message);
+        console.warn('Firestore students listener notice:', extractErrorMessage(err));
         setLoadingStudents(false);
         fetchStudentsFromServer();
       }
@@ -323,7 +333,12 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (!isMounted) return;
         const list: SchoolClass[] = [];
         snap.forEach(d => {
-          list.push({ id: d.id, ...d.data() } as SchoolClass);
+          const data = d.data() || {};
+          list.push({
+            id: d.id,
+            ...data,
+            name: toSafeText(data.name, 'Kelas')
+          } as SchoolClass);
         });
         list.sort((a, b) => a.gradeLevel - b.gradeLevel || a.name.localeCompare(b.name));
         setClasses(list);
@@ -460,10 +475,21 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
             throw new Error(
-              parsed.data?.error || parsed.errorMessage || 'Gagal mengatur ulang password siswa.'
+              extractErrorMessage(
+                parsed.data?.error || parsed.errorMessage,
+                'Gagal mengatur ulang password siswa.'
+              )
             );
           }
-          const updatedStd = parsed.data.student as Student | undefined;
+          const updatedStd = parsed.data.student
+            ? mapFirestoreStudentDoc(
+                toSafeText(parsed.data.student.id, resetTargetStudent.id),
+                parsed.data.student,
+                parsed.data.student.displayPassword !== undefined
+                  ? toSafeText(parsed.data.student.displayPassword, '').trim() || null
+                  : undefined
+              )
+            : undefined;
           if (updatedStd) {
             cacheDisplayPasswords([updatedStd]);
             setStudents(prev =>
@@ -477,7 +503,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal mengatur ulang password siswa.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal mengatur ulang password siswa.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -500,7 +526,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       setResetTargetStudent(null);
       setResetPasswordValue('');
     } catch (err: any) {
-      onShowToast('Gagal mengatur ulang password: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal mengatur ulang password: ' + extractErrorMessage(err, 'Error'), 'error');
     } finally {
       setIsResettingPassword(false);
     }
@@ -636,21 +662,30 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
             throw new Error(
-              parsed.data?.error ||
-                parsed.errorMessage ||
-                (editingStudent
+              extractErrorMessage(
+                parsed.data?.error || parsed.errorMessage,
+                editingStudent
                   ? 'Gagal memperbarui data siswa.'
-                  : 'Gagal menambahkan siswa baru.')
+                  : 'Gagal menambahkan siswa baru.'
+              )
             );
           }
           if (parsed.data.student) {
-            cacheDisplayPasswords([parsed.data.student]);
+            cacheDisplayPasswords([
+              mapFirestoreStudentDoc(
+                toSafeText(parsed.data.student.id, ''),
+                parsed.data.student,
+                parsed.data.student.displayPassword !== undefined
+                  ? toSafeText(parsed.data.student.displayPassword, '').trim() || null
+                  : undefined
+              )
+            ]);
           }
           await fetchStudentsFromServer();
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal menyimpan data siswa.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal menyimpan data siswa.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -681,7 +716,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       );
       setShowAddEditModal(false);
     } catch (err: any) {
-      onShowToast('Gagal menyimpan: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal menyimpan: ' + extractErrorMessage(err, 'Error'), 'error');
     } finally {
       setIsSavingStudent(false);
     }
@@ -701,12 +736,12 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         const parsed = await parseSafeJsonResponse(res);
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
-            throw new Error(parsed.data?.error || parsed.errorMessage || 'Gagal mengubah status.');
+            throw new Error(extractErrorMessage(parsed.data?.error || parsed.errorMessage, 'Gagal mengubah status.'));
           }
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal mengubah status.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal mengubah status.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -729,7 +764,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         'info'
       );
     } catch (err: any) {
-      onShowToast('Gagal mengubah status: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal mengubah status: ' + extractErrorMessage(err, 'Error'), 'error');
     }
   };
 
@@ -758,13 +793,13 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         const parsed = await parseSafeJsonResponse(res);
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
-            throw new Error(parsed.data?.error || parsed.errorMessage || 'Gagal menghapus siswa.');
+            throw new Error(extractErrorMessage(parsed.data?.error || parsed.errorMessage, 'Gagal menghapus siswa.'));
           }
           await fetchStudentsFromServer();
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal menghapus siswa.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal menghapus siswa.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -817,7 +852,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       setShowDeleteModal(false);
       setStudentToDelete(null);
     } catch (err: any) {
-      onShowToast('Gagal menghapus siswa: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal menghapus siswa: ' + extractErrorMessage(err, 'Error'), 'error');
     }
   };
 
@@ -840,7 +875,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
             throw new Error(
-              parsed.data?.error || parsed.errorMessage || 'Gagal menghapus siswa terpilih.'
+              extractErrorMessage(parsed.data?.error || parsed.errorMessage, 'Gagal menghapus siswa terpilih.')
             );
           }
           deletedCount = Number(parsed.data.deletedCount ?? idsToDelete.length);
@@ -848,7 +883,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal menghapus siswa terpilih.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal menghapus siswa terpilih.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -915,7 +950,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       setShowBulkDeleteModal(false);
       onShowToast(`${deletedCount} data siswa berhasil dihapus`, 'success');
     } catch (err: any) {
-      onShowToast('Gagal menghapus siswa terpilih: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal menghapus siswa terpilih: ' + extractErrorMessage(err, 'Error'), 'error');
     } finally {
       setIsDeletingBulk(false);
     }
@@ -958,7 +993,10 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
             throw new Error(
-              parsed.data?.error || parsed.errorMessage || 'Gagal menghapus seluruh data siswa.'
+              extractErrorMessage(
+                parsed.data?.error || parsed.errorMessage,
+                'Gagal menghapus seluruh data siswa.'
+              )
             );
           }
           deletedCount = Number(parsed.data.deletedCount ?? students.length);
@@ -966,7 +1004,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
-          throw new Error(parsed.errorMessage || 'Gagal menghapus seluruh data siswa.');
+          throw new Error(extractErrorMessage(parsed.errorMessage, 'Gagal menghapus seluruh data siswa.'));
         }
       } catch (err: any) {
         if (err instanceof TypeError) {
@@ -1024,7 +1062,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       setDeleteAllConfirmPhrase('');
       onShowToast(`Seluruh data siswa (${deletedCount} siswa) berhasil dihapus`, 'success');
     } catch (err: any) {
-      onShowToast('Gagal menghapus seluruh data siswa: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal menghapus seluruh data siswa: ' + extractErrorMessage(err, 'Error'), 'error');
     } finally {
       setIsDeletingAll(false);
     }
@@ -1142,7 +1180,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
           row: row.rowNumber,
           nis: cleanNis,
           name: row.name,
-          reason: `Gagal menyimpan ke database: ${rowErr?.message || 'Error'}`
+          reason: `Gagal menyimpan ke database: ${extractErrorMessage(rowErr, 'Error')}`
         });
       }
     }
@@ -1208,22 +1246,33 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         if (parsed.isJson) {
           if (!parsed.ok || !parsed.data?.success) {
             throw new Error(
-              parsed.data?.error ||
-                parsed.errorMessage ||
+              extractErrorMessage(
+                parsed.data?.error || parsed.errorMessage,
                 'Gagal memproses import data siswa di server.'
+              )
             );
           }
           successCount = Number(parsed.data.successCount || 0);
           runtimeErrors = Array.isArray(parsed.data.errors) ? parsed.data.errors : [];
           if (Array.isArray(parsed.data.importedStudents)) {
-            cacheDisplayPasswords(parsed.data.importedStudents);
+            cacheDisplayPasswords(
+              parsed.data.importedStudents.map((raw: any) =>
+                mapFirestoreStudentDoc(
+                  toSafeText(raw?.id, ''),
+                  raw || {},
+                  raw?.displayPassword !== undefined
+                    ? toSafeText(raw.displayPassword, '').trim() || null
+                    : undefined
+                )
+              )
+            );
           }
           await fetchStudentsFromServer();
         } else if (isStaticSpaFallbackResponse(parsed)) {
           useFirestoreFallback = true;
         } else {
           throw new Error(
-            parsed.errorMessage || 'Gagal memproses import data siswa di server.'
+            extractErrorMessage(parsed.errorMessage, 'Gagal memproses import data siswa di server.')
           );
         }
       } catch (err: any) {
@@ -1264,7 +1313,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
         onShowToast('Tidak ada data siswa yang berhasil diimpor.', 'error');
       }
     } catch (err: any) {
-      onShowToast(err?.message || 'Terjadi kesalahan saat memproses import siswa.', 'error');
+      onShowToast(extractErrorMessage(err, 'Terjadi kesalahan saat memproses import siswa.'), 'error');
     } finally {
       setIsImporting(false);
     }
@@ -1586,14 +1635,14 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                       {(safeCurrentPage - 1) * pageSize + idx + 1}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-900 font-mono">
-                      {std.nis}
+                      {toSafeText(std.nis, '-')}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-800">
-                      {std.name}
+                      {toSafeText(std.name, 'Siswa')}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-bold text-xs border border-blue-200/60">
-                        {std.className || 'Kelas'}
+                        {toSafeText(std.className, 'Kelas') || 'Kelas'}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-600">
@@ -1601,7 +1650,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                     </td>
                     {/* Password column */}
                     <td className="py-3.5 px-4">
-                      {std.displayPassword ? (
+                      {toSafeText(std.displayPassword, '') ? (
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -1611,7 +1660,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                           >
                             <KeyRound className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-700 transition-colors shrink-0" />
                             <span>
-                              {hiddenPasswordIds[std.id] ? '••••••' : std.displayPassword}
+                              {hiddenPasswordIds[std.id] ? '••••••' : toSafeText(std.displayPassword, '••••••')}
                             </span>
                             {copiedId === std.id ? (
                               <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -1857,12 +1906,12 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                       editingStudent.classId &&
                       !classes.some(c => c.id === editingStudent.classId) && (
                         <option value={editingStudent.classId}>
-                          {editingStudent.className || 'Kelas Tersimpan'}
+                          {toSafeText(editingStudent.className, 'Kelas Tersimpan') || 'Kelas Tersimpan'}
                         </option>
                       )}
                     {classes.map(c => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {toSafeText(c.name, 'Kelas')}
                       </option>
                     ))}
                   </select>
@@ -1924,8 +1973,8 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
               <div>
                 <h3 className="font-extrabold text-slate-900 text-base">Atur Ulang Password Siswa</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {resetTargetStudent.name} (NIS:{' '}
-                  <span className="font-mono font-bold">{resetTargetStudent.nis}</span>)
+                  {toSafeText(resetTargetStudent.name, 'Siswa')} (NIS:{' '}
+                  <span className="font-mono font-bold">{toSafeText(resetTargetStudent.nis, '-')}</span>)
                 </p>
               </div>
               <button
@@ -2203,13 +2252,13 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                           >
                             <td className="p-2.5 font-mono text-slate-500">{r.rowNumber}</td>
                             <td className="p-2.5 font-mono font-bold text-slate-900">
-                              {r.nis || <span className="text-rose-500 italic">(kosong)</span>}
+                              {toSafeText(r.nis, '') || <span className="text-rose-500 italic">(kosong)</span>}
                             </td>
                             <td className="p-2.5 font-medium text-slate-800">
-                              {r.name || <span className="text-rose-500 italic">(kosong)</span>}
+                              {toSafeText(r.name, '') || <span className="text-rose-500 italic">(kosong)</span>}
                             </td>
                             <td className="p-2.5 text-slate-700">
-                              {r.matchedClassName || r.rawClassName || (
+                              {toSafeText(r.matchedClassName || r.rawClassName, '') || (
                                 <span className="text-rose-500 italic">(kosong)</span>
                               )}
                             </td>
@@ -2218,7 +2267,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                                 ? 'Laki-laki'
                                 : r.gender === 'P'
                                   ? 'Perempuan'
-                                  : r.rawGender || <span className="text-rose-500 italic">(kosong)</span>}
+                                  : toSafeText(r.rawGender, '') || <span className="text-rose-500 italic">(kosong)</span>}
                             </td>
                             <td className="p-2.5">
                               {r.isActive === true ? (
@@ -2231,7 +2280,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                                 </span>
                               ) : (
                                 <span className="text-rose-600 font-semibold">
-                                  {r.rawStatus || '(kosong)'}
+                                  {toSafeText(r.rawStatus, '') || '(kosong)'}
                                 </span>
                               )}
                             </td>
@@ -2244,7 +2293,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                               ) : (
                                 <div className="text-[11px] text-rose-700 font-semibold space-y-0.5">
                                   {r.errors.map((errMsg, errIdx) => (
-                                    <div key={errIdx}>• {errMsg}</div>
+                                    <div key={errIdx}>• {extractErrorMessage(errMsg, 'Baris tidak valid')}</div>
                                   ))}
                                 </div>
                               )}
@@ -2294,9 +2343,9 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                       <ul className="list-disc list-inside space-y-1 pl-1">
                         {importSummary.errors.map((err, i) => (
                           <li key={i}>
-                            <span className="font-bold">Baris {err.row}</span>
-                            {err.nis ? <span className="font-mono"> (NIS: {err.nis})</span> : null}:{' '}
-                            {err.reason}
+                            <span className="font-bold">Baris {toSafeText(err.row, '-')}</span>
+                            {err.nis ? <span className="font-mono"> (NIS: {toSafeText(err.nis, '-')})</span> : null}:{' '}
+                            {extractErrorMessage(err.reason, 'Baris gagal diimpor')}
                           </li>
                         ))}
                       </ul>
@@ -2336,7 +2385,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
       <ConfirmModal
         isOpen={showDeleteModal}
         title="Hapus Data Siswa?"
-        message={`Apakah Anda yakin ingin menghapus data siswa ${studentToDelete?.name} (NIS: ${studentToDelete?.nis})? Data nilai/riwayat ujian tetap aman dan tidak akan terhapus.`}
+        message={`Apakah Anda yakin ingin menghapus data siswa ${toSafeText(studentToDelete?.name, 'Siswa')} (NIS: ${toSafeText(studentToDelete?.nis, '-')})? Data nilai/riwayat ujian tetap aman dan tidak akan terhapus.`}
         confirmLabel="Ya, Hapus Siswa"
         isDestructive={true}
         onConfirm={handleDeleteStudent}

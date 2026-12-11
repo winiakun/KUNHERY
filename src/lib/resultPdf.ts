@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { doc, getDoc, getDocs, collection, query, where } from 'firebase/firestore';
 import { db } from './firebase';
 import { evaluateKkm, parseValidKkm } from './kkm';
-import { extractErrorMessage } from './adminAuth';
+import { extractErrorMessage, parseSafeJsonResponse, toSafeText } from './adminAuth';
 
 export interface ExamResultPdfPayload {
   studentName: string;
@@ -496,20 +496,20 @@ export async function fetchVerifiedExamResultForPdf(
     const res = await fetch(`/api/student/attempt-result?${search.toString()}`, {
       headers: { Accept: 'application/json' }
     });
-    const ct = res.headers.get('content-type') || '';
-    if (ct.includes('application/json')) {
-      const data = await res.json();
-      if (res.ok && data?.success && data?.result) {
+    const parsed = await parseSafeJsonResponse<any>(res);
+    const data = parsed.data;
+    if (parsed.isJson) {
+      if (parsed.ok && data?.success && data?.result) {
         return data.result as ExamResultPdfPayload;
       }
       if ((res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) && data?.success === false) {
-        throw new Error(extractErrorMessage(data?.error, 'Gagal memverifikasi data hasil ujian dari server.'));
+        throw new Error(parsed.errorMessage || extractErrorMessage(data?.error, 'Gagal memverifikasi data hasil ujian dari server.'));
       }
     }
   } catch (apiErr: any) {
-    // If server returned an explicit security/validation error message, rethrow immediately
-    if (apiErr?.message && !String(apiErr.message).includes('Failed to fetch')) {
-      throw apiErr;
+    const apiErrMsg = extractErrorMessage(apiErr, '');
+    if (apiErrMsg && !apiErrMsg.includes('Failed to fetch')) {
+      throw new Error(apiErrMsg);
     }
   }
 
@@ -634,27 +634,23 @@ export async function fetchVerifiedExamResultForPdf(
   const kkmEval = evaluateKkm(dbFinalGrade, dbKkm);
 
   return {
-    studentName:
-      liveStudent?.name ||
-      attemptData.studentName ||
-      params.fallbackNames?.studentName ||
-      'Siswa',
-    studentNis:
-      liveStudent?.nis ||
-      attemptData.studentNis ||
-      params.fallbackNames?.studentNis ||
-      '-',
-    className:
-      liveStudent?.className ||
-      attemptData.className ||
-      params.fallbackNames?.className ||
-      '-',
-    subjectName: resolvedSubjectName,
-    examTitle:
-      liveExam?.title ||
-      attemptData.examTitle ||
-      params.fallbackNames?.examTitle ||
-      'Ujian CBT',
+    studentName: toSafeText(
+      liveStudent?.name || attemptData.studentName || params.fallbackNames?.studentName,
+      'Siswa'
+    ),
+    studentNis: toSafeText(
+      liveStudent?.nis || attemptData.studentNis || params.fallbackNames?.studentNis,
+      '-'
+    ),
+    className: toSafeText(
+      liveStudent?.className || attemptData.className || params.fallbackNames?.className,
+      '-'
+    ),
+    subjectName: toSafeText(resolvedSubjectName, 'Mata Pelajaran'),
+    examTitle: toSafeText(
+      liveExam?.title || attemptData.examTitle || params.fallbackNames?.examTitle,
+      'Ujian CBT'
+    ),
     startTime: attemptData.startTime || null,
     submittedAt: attemptData.submittedAt || null,
     questionCount: qCount,

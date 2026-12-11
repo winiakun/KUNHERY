@@ -4,7 +4,7 @@ import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { downloadVerifiedExamResultPdf } from '../../lib/resultPdf';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { extractErrorMessage } from '../../lib/adminAuth';
+import { extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 import {
   CheckCircle2,
   Award,
@@ -320,23 +320,23 @@ export const StudentResultView: React.FC<StudentResultViewProps> = ({ completion
           <div className="text-left bg-slate-50 rounded-2xl p-4 text-xs space-y-2 border border-slate-200/60">
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Nama Siswa:</span>
-              <span className="font-bold text-slate-900">{student?.name}</span>
+              <span className="font-bold text-slate-900">{toSafeText(student?.name, '-')}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">NIS / Kelas:</span>
-              <span className="font-bold text-slate-900">{student?.nis} • {student?.className}</span>
+              <span className="font-bold text-slate-900">{toSafeText(student?.nis, '-')} • {toSafeText(student?.className, '-')}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Mata Pelajaran:</span>
-              <span className="font-bold text-slate-900">{exam?.subjectName}</span>
+              <span className="font-bold text-slate-900">{toSafeText(exam?.subjectName, '-')}</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-200/60">
               <span className="text-slate-500">Judul Ujian:</span>
-              <span className="font-bold text-slate-900">{exam?.title}</span>
+              <span className="font-bold text-slate-900">{toSafeText(exam?.title, '-')}</span>
             </div>
             <div className="flex justify-between py-1">
               <span className="text-slate-500">Waktu Pengumpulan:</span>
-              <span className="font-bold text-slate-700">{submittedDateStr}</span>
+              <span className="font-bold text-slate-700">{toSafeText(submittedDateStr, '-')}</span>
             </div>
           </div>
 
@@ -351,7 +351,7 @@ export const StudentResultView: React.FC<StudentResultViewProps> = ({ completion
             <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-start gap-2.5 text-left">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <span>
-                Dokumen PDF berhasil diunduh: <span className="font-mono font-bold">{pdfSuccessName}</span>
+                Dokumen PDF berhasil diunduh: <span className="font-mono font-bold">{toSafeText(pdfSuccessName, 'Hasil_Ujian.pdf')}</span>
               </span>
             </div>
           )}

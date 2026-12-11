@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { isPrimaryAdmin } from '../../lib/adminAuth';
+import { isPrimaryAdmin, toSafeText } from '../../lib/adminAuth';
 import { Menu, Building } from 'lucide-react';
 import { AdminMenuTab } from './AdminSidebar';
 
@@ -76,7 +76,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           </span>
 
           <div className="w-9 h-9 rounded-xl bg-blue-900 text-white font-bold flex items-center justify-center text-xs shadow-xs">
-            {adminUser?.displayName?.charAt(0) || 'A'}
+            {(toSafeText(adminUser?.displayName, 'A').trim() || 'A').charAt(0).toUpperCase()}
           </div>
         </div>
       </div>

@@ -6,6 +6,7 @@ import {
   STUDENT_CARDS_PDF_FILENAME,
   generateStudentCardsPdf
 } from '../../lib/studentCardsPdf';
+import { extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 import {
   Printer,
   Eye,
@@ -118,7 +119,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
         'success'
       );
     } catch (err: any) {
-      onShowToast('Gagal membuat PDF kartu ujian: ' + (err?.message || 'Error'), 'error');
+      onShowToast('Gagal membuat PDF kartu ujian: ' + extractErrorMessage(err, 'Error'), 'error');
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -378,7 +379,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                                   NAMA SISWA:
                                 </div>
                                 <div className="text-[12px] font-extrabold text-slate-900 leading-snug break-words">
-                                  {std.name || '-'}
+                                  {toSafeText(std.name, '-')}
                                 </div>
                               </div>
 
@@ -387,7 +388,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                                   NIS:
                                 </div>
                                 <div className="text-[12px] font-mono font-bold text-slate-900">
-                                  {String(std.nis ?? '').trim() || '-'}
+                                  {toSafeText(std.nis, '').trim() || '-'}
                                 </div>
                               </div>
 
@@ -398,11 +399,11 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                                 <div className="mt-0.5 px-2 py-1 rounded bg-slate-50 border border-slate-300">
                                   {pwInfo.isRecoverable ? (
                                     <span className="text-[12px] font-mono font-bold text-slate-900">
-                                      {pwInfo.text}
+                                      {toSafeText(pwInfo.text, '-')}
                                     </span>
                                   ) : (
                                     <span className="text-[10px] italic text-amber-700 font-medium">
-                                      {pwInfo.text}
+                                      {toSafeText(pwInfo.text, '-')}
                                     </span>
                                   )}
                                 </div>

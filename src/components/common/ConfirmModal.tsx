@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { toSafeText } from '../../lib/adminAuth';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -26,6 +27,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  const safeTitle = toSafeText(title, 'Konfirmasi');
+  const safeMessage = toSafeText(message, '');
+  const safeCancelLabel = toSafeText(cancelLabel, 'Batal');
+  const safeConfirmLabel = toSafeText(confirmLabel, 'Ya, Lanjutkan');
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -39,8 +45,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="flex-1">
-              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{title}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{message}</p>
+              <h3 className="text-lg font-bold text-slate-900 mb-1.5">{safeTitle}</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">{safeMessage}</p>
             </div>
             <button
               type="button"
@@ -60,7 +66,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onCancel}
             className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {cancelLabel}
+            {safeCancelLabel}
           </button>
           <button
             type="button"
@@ -72,7 +78,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 : 'bg-blue-900 hover:bg-blue-800 focus:ring-4 focus:ring-blue-200'
             }`}
           >
-            {isLoading ? 'Memproses...' : confirmLabel}
+            {isLoading ? 'Memproses...' : safeConfirmLabel}
           </button>
         </div>
       </div>

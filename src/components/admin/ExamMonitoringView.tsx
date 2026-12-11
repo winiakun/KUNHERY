@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Attempt, Exam, MonitoringLog, SchoolClass, Subject } from '../../types';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 import {
   Activity,
   Monitor,
@@ -132,9 +132,9 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
         console.warn('Firestore monitoring attempts listener error:', err);
         try {
           const res = await adminFetch('/api/admin/monitoring');
-          const data = await res.json();
-          if (res.ok && data?.attempts) {
-            setAttempts(data.attempts);
+          const parsed = await parseSafeJsonResponse<any>(res);
+          if (parsed.ok && parsed.data?.attempts) {
+            setAttempts(parsed.data.attempts);
           }
         } catch {
           handleFirestoreError(err, OperationType.GET, 'attempts');
@@ -209,9 +209,9 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
         // Fallback to server API
         try {
           const res = await adminFetch(`/api/admin/monitoring/logs?attemptId=${encodeURIComponent(detailAttemptId)}`);
-          const data = await res.json();
-          if (res.ok && Array.isArray(data?.logs)) {
-            setDetailLogs(data.logs);
+          const parsed = await parseSafeJsonResponse<any>(res);
+          if (parsed.ok && Array.isArray(parsed.data?.logs)) {
+            setDetailLogs(parsed.data.logs);
           }
         } catch {
           onShowToast('Gagal memuat riwayat aktivitas siswa.', 'error');
@@ -280,8 +280,8 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
     const q = search.trim().toLowerCase();
     return scopedAttempts.filter(att => {
       if (q) {
-        const matchName = (att.studentName || '').toLowerCase().includes(q);
-        const matchNis = (att.studentNis || '').toLowerCase().includes(q);
+        const matchName = toSafeText(att.studentName, '').toLowerCase().includes(q);
+        const matchNis = toSafeText(att.studentNis, '').toLowerCase().includes(q);
         if (!matchName && !matchNis) return false;
       }
       if (healthFilter !== 'ALL') {
@@ -300,14 +300,14 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
   const resolveSubjectName = (att: Attempt): string => {
     const ex = examMap.get(att.examId);
     if (ex?.subjectId && subjectMap.get(ex.subjectId)?.name) {
-      return subjectMap.get(ex.subjectId)!.name;
+      return toSafeText(subjectMap.get(ex.subjectId)!.name, '-');
     }
-    return att.subjectName || ex?.subjectName || '-';
+    return toSafeText(att.subjectName || ex?.subjectName, '-');
   };
 
   const resolveExamTitle = (att: Attempt): string => {
     const ex = examMap.get(att.examId);
-    return att.examTitle || ex?.title || '-';
+    return toSafeText(att.examTitle || ex?.title, '-');
   };
 
   const resolveTotalQuestions = (att: Attempt): number => {
@@ -331,12 +331,13 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
   const handleManualSync = async () => {
     try {
       const res = await adminFetch('/api/admin/monitoring');
-      const data = await res.json();
-      if (res.ok && Array.isArray(data?.attempts)) {
+      const parsed = await parseSafeJsonResponse<any>(res);
+      if (parsed.ok && Array.isArray(parsed.data?.attempts)) {
+        const incomingAttempts = parsed.data.attempts;
         setAttempts(prev => {
           const map = new Map<string, Attempt>();
           prev.forEach(a => map.set(a.id, a));
-          data.attempts.forEach((a: Attempt) => map.set(a.id, a));
+          incomingAttempts.forEach((a: Attempt) => map.set(a.id, a));
           return Array.from(map.values()).sort((a, b) => {
             const aActive = a.status === 'IN_PROGRESS' ? 1 : 0;
             const bActive = b.status === 'IN_PROGRESS' ? 1 : 0;
@@ -477,11 +478,15 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 bg-white focus:outline-none focus:border-blue-600"
             >
               <option value="ALL">Semua Ujian ({exams.length})</option>
-              {exams.map(ex => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.subjectName ? `${ex.subjectName} — ` : ''}{ex.title}
-                </option>
-              ))}
+              {exams.map(ex => {
+                const subName = toSafeText(ex.subjectName, '');
+                const exTitle = toSafeText(ex.title, 'Ujian CBT');
+                return (
+                  <option key={ex.id} value={ex.id}>
+                    {subName ? `${subName} — ` : ''}{exTitle}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -495,7 +500,7 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
               <option value="ALL">Semua Kelas ({classes.length})</option>
               {classes.map(cls => (
                 <option key={cls.id} value={cls.id}>
-                  {cls.name}
+                  {toSafeText(cls.name, 'Kelas')}
                 </option>
               ))}
             </select>
@@ -626,7 +631,7 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
 
                       {/* 2. Nama siswa + status indicator */}
                       <td className="py-3 px-3">
-                        <div className="font-bold text-slate-900 leading-snug">{att.studentName}</div>
+                        <div className="font-bold text-slate-900 leading-snug">{toSafeText(att.studentName, 'Siswa')}</div>
                         <div className={`inline-flex items-center gap-1.5 text-[11px] font-semibold mt-0.5 ${indicatorConfig.text}`}>
                           <span className={`w-2 h-2 rounded-full shrink-0 ${indicatorConfig.dot}`} />
                           <span>{healthLabel}</span>
@@ -635,12 +640,12 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
 
                       {/* 3. NIS */}
                       <td className="py-3 px-3 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
-                        {att.studentNis}
+                        {toSafeText(att.studentNis, '-')}
                       </td>
 
                       {/* 4. Kelas */}
                       <td className="py-3 px-3 text-xs font-medium text-slate-700 whitespace-nowrap">
-                        {att.className || '-'}
+                        {toSafeText(att.className, '-')}
                       </td>
 
                       {/* 5. Mata pelajaran */}
@@ -753,11 +758,11 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
                 <span className="text-[11px] font-semibold text-blue-300 uppercase tracking-wider block">
                   Detail Pemantauan Siswa Ujian
                 </span>
-                <h3 className="text-lg font-extrabold truncate">{detailAttempt.studentName}</h3>
+                <h3 className="text-lg font-extrabold truncate">{toSafeText(detailAttempt.studentName, 'Siswa')}</h3>
                 <div className="text-xs text-slate-300 flex flex-wrap items-center gap-2 mt-0.5">
-                  <span className="font-mono tabular-nums">NIS {detailAttempt.studentNis}</span>
+                  <span className="font-mono tabular-nums">NIS {toSafeText(detailAttempt.studentNis, '-')}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{detailAttempt.className || '-'}</span>
+                  <span>{toSafeText(detailAttempt.className, '-')}</span>
                 </div>
               </div>
               <button
@@ -919,7 +924,7 @@ export const ExamMonitoringView: React.FC<ExamMonitoringViewProps> = ({ onShowTo
                             <span className="text-slate-400 shrink-0">-</span>
                             <div className="min-w-0">
                               <span className={log.isViolation ? 'font-semibold text-slate-900' : 'text-slate-700'}>
-                                {log.description}
+                                {toSafeText(log.description, '-')}
                               </span>
                               {log.isViolation && log.violationCountAfter > 0 && (
                                 <span className="ml-1.5 font-semibold text-amber-800">

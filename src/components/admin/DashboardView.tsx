@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { AdminMenuTab } from './AdminSidebar';
 import { useAuth } from '../../context/AuthContext';
-import { adminFetch, isPrimaryAdmin } from '../../lib/adminAuth';
+import { adminFetch, isPrimaryAdmin, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 
 interface DashboardViewProps {
   onNavigate: (tab: AdminMenuTab) => void;
@@ -88,13 +88,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onShow
         setStats(prev => ({ ...prev, questions: snap.docs.length }));
       },
       async (err) => {
-        console.warn('Firestore questions listener notice:', err.message);
+        console.warn('Firestore questions listener notice:', err?.message || err);
         if (!primaryAdmin) return;
         try {
           const res = await adminFetch('/api/admin/questions');
-          const data = await res.json();
-          if (data.success && data.questions) {
-            setStats(prev => ({ ...prev, questions: data.questions.length }));
+          const parsed = await parseSafeJsonResponse(res);
+          if (parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.questions)) {
+            setStats(prev => ({ ...prev, questions: parsed.data.questions.length }));
           }
         } catch (apiErr) {
           console.error('Error fetching questions count from server API:', apiErr);
@@ -416,12 +416,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onShow
                         Sedang Berjalan
                       </span>
                       <span className="text-xs text-slate-500 font-medium">
-                        {exam.subjectName}
+                        {toSafeText(exam.subjectName, 'Mata Pelajaran')}
                       </span>
                     </div>
-                    <h4 className="text-base font-bold text-slate-900">{exam.title}</h4>
+                    <h4 className="text-base font-bold text-slate-900">{toSafeText(exam.title, 'Ujian CBT')}</h4>
                     <p className="text-xs text-slate-500">
-                      Durasi: {exam.durationMinutes} Menit • {exam.questionIds?.length || 0} Soal
+                      Durasi: {Number(exam.durationMinutes) || 0} Menit • {Array.isArray(exam.questionIds) ? exam.questionIds.length : 0} Soal
                     </p>
                   </div>
 
@@ -430,12 +430,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onShow
                     <div className="px-3 py-1 text-center">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">TOKEN SESI</span>
                       <span className="text-lg font-black text-blue-950 font-mono tracking-widest">
-                        {exam.token}
+                        {toSafeText(exam.token, '-')}
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleCopyToken(exam.token)}
+                      onClick={() => handleCopyToken(toSafeText(exam.token, ''))}
                       className="p-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white transition-colors cursor-pointer"
                       title="Salin Token"
                     >
@@ -478,15 +478,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onShow
                   className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs"
                 >
                   <div className="min-w-0 pr-2">
-                    <div className="font-bold text-slate-900 truncate">{att.studentName}</div>
+                    <div className="font-bold text-slate-900 truncate">{toSafeText(att.studentName, 'Siswa')}</div>
                     <div className="text-slate-500 text-[11px] truncate">
-                      {att.className} • {att.examTitle}
+                      {toSafeText(att.className, '-')} • {toSafeText(att.examTitle, 'Ujian CBT')}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     {att.status === 'GRADED' ? (
                       <span className="font-black text-blue-900 font-mono text-sm block">
-                        {att.finalGrade}
+                        {toSafeText(att.finalGrade, '0')}
                       </span>
                     ) : att.status === 'SUBMITTED' ? (
                       <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-[10px]">

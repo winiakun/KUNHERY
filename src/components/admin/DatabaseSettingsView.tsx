@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 
 interface DatabaseSettingsViewProps {
   onShowToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning', title?: string) => void;
@@ -120,9 +120,9 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
     setIsLoadingStats(true);
     try {
       const res = await adminFetch('/api/admin/database/stats');
-      const data = await res.json();
-      if (res.ok && data.success && data.stats) {
-        setStats(data.stats);
+      const parsed = await parseSafeJsonResponse(res);
+      if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.stats) {
+        setStats(parsed.data.stats);
         onShowToast('Statistik database berhasil diperbarui', 'info');
       }
     } catch (err: any) {
@@ -142,10 +142,11 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.data;
 
-      if (!res.ok || !data.success) {
-        throw new Error(extractErrorMessage(data?.error, 'Gagal membuat data uji coba.'));
+      if (!parsed.isJson || !res.ok || !data?.success) {
+        throw new Error(extractErrorMessage(data?.error || parsed.errorMessage, 'Gagal membuat data uji coba.'));
       }
 
       setSeededData(data.data);
@@ -175,10 +176,11 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.data;
 
-      if (!res.ok || !data.success) {
-        throw new Error(extractErrorMessage(data?.error, 'Gagal mengosongkan database.'));
+      if (!parsed.isJson || !res.ok || !data?.success) {
+        throw new Error(extractErrorMessage(data?.error || parsed.errorMessage, 'Gagal mengosongkan database.'));
       }
 
       setSeededData(null);
@@ -462,7 +464,7 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
 
             <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-emerald-300 text-xs font-mono font-bold text-emerald-900">
               <span className="text-slate-400 font-sans text-[10px]">TOKEN UJIAN:</span>
-              <span className="text-sm font-black text-blue-900 tracking-wider">{seededData.token}</span>
+              <span className="text-sm font-black text-blue-900 tracking-wider">{toSafeText(seededData.token, '-')}</span>
             </div>
           </div>
 
@@ -470,15 +472,15 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-white border border-emerald-200/80 text-xs">
             <div>
               <span className="text-slate-400 font-bold block text-[10px] uppercase">Jadwal Ujian Aktif</span>
-              <span className="font-extrabold text-slate-900">{seededData.examTitle}</span>
+              <span className="font-extrabold text-slate-900">{toSafeText(seededData.examTitle, '-')}</span>
             </div>
             <div>
               <span className="text-slate-400 font-bold block text-[10px] uppercase">Mata Pelajaran & Kelas</span>
-              <span className="font-extrabold text-blue-900">{seededData.subjectName} • {seededData.className}</span>
+              <span className="font-extrabold text-blue-900">{toSafeText(seededData.subjectName, '-')} • {toSafeText(seededData.className, '-')}</span>
             </div>
             <div>
               <span className="text-slate-400 font-bold block text-[10px] uppercase">Durasi & Status</span>
-              <span className="font-extrabold text-emerald-700">{seededData.durationMinutes} Menit (ONGOING)</span>
+              <span className="font-extrabold text-emerald-700">{toSafeText(seededData.durationMinutes, '0')} Menit (ONGOING)</span>
             </div>
           </div>
 
@@ -499,18 +501,22 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-emerald-100 text-slate-700">
-                  {seededData.students.map(s => {
-                    const isCopied = copiedKey === s.nis;
+                  {(Array.isArray(seededData.students) ? seededData.students : []).map(s => {
+                    const nisText = toSafeText(s.nis, '-');
+                    const nameText = toSafeText(s.name, '-');
+                    const pwText = toSafeText(s.password, '-');
+                    const clsText = toSafeText(s.className, '-');
+                    const isCopied = copiedKey === nisText;
                     return (
-                      <tr key={s.nis} className="hover:bg-emerald-50/40 transition-colors">
-                        <td className="px-4 py-3 font-bold text-slate-900">{s.name}</td>
-                        <td className="px-4 py-3 font-mono font-bold text-blue-900">{s.nis}</td>
-                        <td className="px-4 py-3 font-mono font-medium text-slate-600">{s.password}</td>
-                        <td className="px-4 py-3 font-medium">{s.className}</td>
+                      <tr key={nisText} className="hover:bg-emerald-50/40 transition-colors">
+                        <td className="px-4 py-3 font-bold text-slate-900">{nameText}</td>
+                        <td className="px-4 py-3 font-mono font-bold text-blue-900">{nisText}</td>
+                        <td className="px-4 py-3 font-mono font-medium text-slate-600">{pwText}</td>
+                        <td className="px-4 py-3 font-medium">{clsText}</td>
                         <td className="px-4 py-3 text-right">
                           <button
                             type="button"
-                            onClick={() => handleCopy(`NIS: ${s.nis}\nPassword: ${s.password}`, s.nis)}
+                            onClick={() => handleCopy(`NIS: ${nisText}\nPassword: ${pwText}`, nisText)}
                             className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-[11px] transition-colors inline-flex items-center gap-1 cursor-pointer"
                             title="Salin NIS dan Password"
                           >

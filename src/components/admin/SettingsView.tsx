@@ -4,7 +4,7 @@ import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { seedInitialSchoolData } from '../../lib/sampleData';
 import type { AuditLog } from '../../types';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, parseSafeJsonResponse, extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 import {
   KeyRound,
   ShieldCheck,
@@ -64,17 +64,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onShowToast }) => {
       // Fallback to server API
       try {
         const res = await adminFetch('/api/admin/settings');
-        if (res.ok) {
-          const json = await res.json();
-          if (json.success && json.settings) {
-            const data = json.settings;
-            if (data.schoolName !== undefined) setSchoolName(data.schoolName);
-            if (data.schoolNpsn !== undefined) setSchoolNpsn(data.schoolNpsn);
-            if (data.schoolAddress !== undefined) setSchoolAddress(data.schoolAddress);
-            if (data.principalName !== undefined) setPrincipalName(data.principalName);
-            if (data.principalNip !== undefined) setPrincipalNip(data.principalNip);
-            if (data.academicYear !== undefined) setAcademicYear(data.academicYear);
-          }
+        const parsed = await parseSafeJsonResponse(res);
+        if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.settings) {
+          const data = parsed.data.settings;
+          if (data.schoolName !== undefined) setSchoolName(toSafeText(data.schoolName, ''));
+          if (data.schoolNpsn !== undefined) setSchoolNpsn(toSafeText(data.schoolNpsn, ''));
+          if (data.schoolAddress !== undefined) setSchoolAddress(toSafeText(data.schoolAddress, ''));
+          if (data.principalName !== undefined) setPrincipalName(toSafeText(data.principalName, ''));
+          if (data.principalNip !== undefined) setPrincipalNip(toSafeText(data.principalNip, ''));
+          if (data.academicYear !== undefined) setAcademicYear(toSafeText(data.academicYear, ''));
         }
       } catch (apiErr) {
         console.error('API settings fetch error:', apiErr);
@@ -94,12 +92,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onShowToast }) => {
         setLogs(list.slice(0, 20));
       },
       async (err) => {
-        console.warn('Firestore auditLogs listener notice:', err.message);
+        console.warn('Firestore auditLogs listener notice:', err?.message || err);
         try {
           const res = await adminFetch('/api/admin/audit-logs');
-          const data = await res.json();
-          if (data.success && data.logs) {
-            setLogs(data.logs);
+          const parsed = await parseSafeJsonResponse(res);
+          if (parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.logs)) {
+            setLogs(parsed.data.logs);
           }
         } catch (apiErr) {
           console.error('Error fetching audit logs from server API:', apiErr);
@@ -159,11 +157,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onShowToast }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success) {
-          saved = true;
-        }
+      const parsed = await parseSafeJsonResponse(res);
+      if (res.ok && parsed.isJson && parsed.data?.success) {
+        saved = true;
       }
     } catch (apiErr) {
       console.warn('Backend API settings sync error:', apiErr);
@@ -222,7 +218,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onShowToast }) => {
       setNewPassword('');
       setConfirmPassword('');
     } else {
-      onShowToast(res.error || 'Gagal mengubah password', 'error');
+      onShowToast(extractErrorMessage(res.error, 'Gagal mengubah password'), 'error');
     }
   };
 
@@ -492,11 +488,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onShowToast }) => {
                 logs.map(lg => (
                   <tr key={lg.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-4 font-mono text-slate-500">
-                      {lg.timestamp ? new Date(lg.timestamp).toLocaleString('id-ID') : '-'}
+                      {lg.timestamp ? toSafeText(new Date(lg.timestamp), '-') : '-'}
                     </td>
-                    <td className="py-2.5 px-4 font-bold text-slate-900">@{lg.user}</td>
-                    <td className="py-2.5 px-4 font-mono text-blue-900 font-bold">{lg.action}</td>
-                    <td className="py-2.5 px-4 text-slate-600">{lg.details}</td>
+                    <td className="py-2.5 px-4 font-bold text-slate-900">@{toSafeText(lg.user, 'admin')}</td>
+                    <td className="py-2.5 px-4 font-mono text-blue-900 font-bold">{toSafeText(lg.action, '-')}</td>
+                    <td className="py-2.5 px-4 text-slate-600">{toSafeText(lg.details, '-')}</td>
                   </tr>
                 ))
               )}

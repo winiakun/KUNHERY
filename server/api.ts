@@ -2148,12 +2148,38 @@ function detectImageFormatFromBuffer(buf: Buffer): { mimeType: string; ext: stri
   return null;
 }
 
+function extractServerErrorMessage(input: any, fallback = 'Terjadi kesalahan pada server'): string {
+  if (!input) return fallback;
+  if (typeof input === 'string') return input.trim() || fallback;
+  if (typeof input === 'number' || typeof input === 'boolean') return String(input);
+  if (input instanceof Error) return input.message?.trim() || fallback;
+  if (typeof input === 'object') {
+    if (typeof input.message === 'string' && input.message.trim()) return input.message.trim();
+    if (typeof input.error === 'string' && input.error.trim()) return input.error.trim();
+    if (input.error && typeof input.error === 'object') {
+      return extractServerErrorMessage(input.error, fallback);
+    }
+    if (input.code) return `Error ${String(input.code)}`;
+  }
+  return fallback;
+}
+
 // Response helper
 function sendJson(res: ServerResponse, statusCode: number, data: any) {
   if (res.writableEnded) return;
+  let payload = data;
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    payload = { ...payload };
+    if (statusCode >= 400 && payload.success === undefined) {
+      payload.success = false;
+    }
+    if (payload.error !== undefined && typeof payload.error !== 'string') {
+      payload.error = extractServerErrorMessage(payload.error, 'Terjadi kesalahan pada server');
+    }
+  }
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(data));
+  res.end(JSON.stringify(payload));
 }
 
 // Seed initial school data if students collection is empty
@@ -2726,7 +2752,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const token = extractAdminToken(req, rawUrl);
       const authCheck = verifyAdminToken(token);
       if (!authCheck.ok) {
-        sendJson(res, authCheck.status, { error: authCheck.error });
+        sendJson(res, authCheck.status, { success: false, error: authCheck.error });
         return true;
       }
 
@@ -2734,12 +2760,12 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { username, oldPassword, newPassword } = body;
 
       if (!oldPassword || !newPassword) {
-        sendJson(res, 400, { error: 'Password lama dan password baru wajib diisi' });
+        sendJson(res, 400, { success: false, error: 'Password lama dan password baru wajib diisi' });
         return true;
       }
 
       if (String(newPassword).length < 8) {
-        sendJson(res, 400, { error: 'Password baru minimal 8 karakter' });
+        sendJson(res, 400, { success: false, error: 'Password baru minimal 8 karakter' });
         return true;
       }
 
@@ -2748,7 +2774,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const matched = findAdminInStore(store, targetIdentifier);
 
       if (!matched) {
-        sendJson(res, 404, { error: 'Akun admin tidak ditemukan' });
+        sendJson(res, 404, { success: false, error: 'Akun admin tidak ditemukan' });
         return true;
       }
 
@@ -2758,13 +2784,13 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         matched.record.uid !== authCheck.session.uid &&
         String(matched.record.username).toLowerCase() !== authCheck.session.username.toLowerCase()
       ) {
-        sendJson(res, 403, { error: 'Anda tidak memiliki akses untuk mengubah password akun lain.' });
+        sendJson(res, 403, { success: false, error: 'Anda tidak memiliki akses untuk mengubah password akun lain.' });
         return true;
       }
 
       const userData = matched.record;
       if (userData.passwordHash !== hashPassword(String(oldPassword))) {
-        sendJson(res, 401, { error: 'Password lama salah' });
+        sendJson(res, 401, { success: false, error: 'Password lama salah' });
         return true;
       }
 
@@ -2796,7 +2822,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { nis, password, token, examId } = body;
 
       if (!nis || (!password && !token)) {
-        sendJson(res, 400, { error: 'NIS dan Password wajib diisi' });
+        sendJson(res, 400, { success: false, error: 'NIS dan Password wajib diisi' });
         return true;
       }
 
@@ -2830,7 +2856,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       if (!studentData) {
-        sendJson(res, 401, { error: 'NIS atau Password salah. Silakan periksa kembali.' });
+        sendJson(res, 401, { success: false, error: 'NIS atau Password salah. Silakan periksa kembali.' });
         return true;
       }
 
@@ -2846,13 +2872,13 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
                         (!storedHash && !storedPassword && cleanPassword === '123456');
 
         if (!isMatch) {
-          sendJson(res, 401, { error: 'NIS atau Password salah. Silakan periksa kembali.' });
+          sendJson(res, 401, { success: false, error: 'NIS atau Password salah. Silakan periksa kembali.' });
           return true;
         }
       }
 
       if (!studentData.isActive) {
-        sendJson(res, 403, { error: 'Akun siswa berstatus tidak aktif. Silakan hubungi admin/guru.' });
+        sendJson(res, 403, { success: false, error: 'Akun siswa berstatus tidak aktif. Silakan hubungi admin/guru.' });
         return true;
       }
 
@@ -2953,6 +2979,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
 
       if (!targetExamDoc) {
         sendJson(res, 404, {
+          success: false,
           error: `Saat ini belum ada jadwal ujian aktif untuk kelas ${studentData.className || 'Anda'}. Silakan hubungi pengawas atau guru.`
         });
         return true;
@@ -2961,17 +2988,17 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const examData = targetExamDoc.data();
 
       if (examData.status === 'CANCELLED') {
-        sendJson(res, 403, { error: 'Ujian ini telah dibatalkan.' });
+        sendJson(res, 403, { success: false, error: 'Ujian ini telah dibatalkan.' });
         return true;
       }
 
       if (examData.status === 'FINISHED') {
-        sendJson(res, 403, { error: 'Ujian ini sudah selesai.' });
+        sendJson(res, 403, { success: false, error: 'Ujian ini sudah selesai.' });
         return true;
       }
 
       if (examId && examData.status !== 'ONGOING' && examData.status !== 'Aktif') {
-        sendJson(res, 403, { error: 'Ujian ini belum aktif atau belum dibuka oleh Guru/Admin.' });
+        sendJson(res, 403, { success: false, error: 'Ujian ini belum aktif atau belum dibuka oleh Guru/Admin.' });
         return true;
       }
 
@@ -2979,6 +3006,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       if (examData.allowedClassIds && examData.allowedClassIds.length > 0) {
         if (!examData.allowedClassIds.includes(studentData.classId)) {
           sendJson(res, 403, {
+            success: false,
             error: `Kelas Anda (${studentData.className || 'Tidak diketahui'}) tidak terdaftar untuk mengikuti ujian ini.`
           });
           return true;
@@ -2993,6 +3021,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           const start = new Date(examData.startTime);
           if (now < start) {
             sendJson(res, 403, {
+              success: false,
               error: `Ujian belum dimulai. Jadwal mulai: ${start.toLocaleString('id-ID')}`
             });
             return true;
@@ -3003,6 +3032,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           const end = new Date(examData.endTime);
           if (now > end) {
             sendJson(res, 403, {
+              success: false,
               error: `Jadwal pelaksanaan ujian telah berakhir pada: ${end.toLocaleString('id-ID')}`
             });
             return true;
@@ -3015,6 +3045,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const completedAttemptsCount = completedCountPerExam[targetExamDoc.id] || 0;
       if (!existingInProgressAttempt && completedAttemptsCount >= maxAttempts) {
         sendJson(res, 403, {
+          success: false,
           error: `Anda sudah menyelesaikan ujian ini (${examData.title}). Batas pengerjaan (${maxAttempts} kali) telah terpenuhi.`
         });
         return true;
@@ -4314,17 +4345,17 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { attemptId, studentId, currentQuestionNumber, answeredCount, connectionStatus } = body || {};
 
       if (!attemptId) {
-        sendJson(res, 400, { error: 'attemptId wajib diisi' });
+        sendJson(res, 400, { success: false, error: 'attemptId wajib diisi' });
         return true;
       }
 
       const hbOutcome = await withAttemptLock(attemptId, async () => {
         const existing = await loadMergedAttempt(attemptId);
         if (!existing) {
-          return { status: 404, payload: { error: 'Sesi ujian tidak ditemukan.' } };
+          return { status: 404, payload: { success: false, error: 'Sesi ujian tidak ditemukan.' } };
         }
         if (studentId && existing.studentId && existing.studentId !== studentId) {
-          return { status: 403, payload: { error: 'Akses ditolak: sesi bukan milik siswa ini.' } };
+          return { status: 403, payload: { success: false, error: 'Akses ditolak: sesi bukan milik siswa ini.' } };
         }
 
         const nowIso = new Date().toISOString();
@@ -4422,7 +4453,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { attemptId, feedbacks } = body;
 
       if (!attemptId || !feedbacks) {
-        sendJson(res, 400, { error: 'attemptId dan feedbacks wajib diisi' });
+        sendJson(res, 400, { success: false, error: 'attemptId dan feedbacks wajib diisi' });
         return true;
       }
 
@@ -4444,7 +4475,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       if (!attempt) {
-        sendJson(res, 404, { error: 'Attempt tidak ditemukan' });
+        sendJson(res, 404, { success: false, error: 'Attempt tidak ditemukan' });
         return true;
       }
 
@@ -4521,7 +4552,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { questions, defaultSubjectId, defaultSubjectName, defaultGradeLevel } = body;
 
       if (!Array.isArray(questions) || questions.length === 0) {
-        sendJson(res, 400, { error: 'Daftar soal kosong atau format tidak valid' });
+        sendJson(res, 400, { success: false, error: 'Daftar soal kosong atau format tidak valid' });
         return true;
       }
 
@@ -6007,7 +6038,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           console.error('Firestore add student error:', e);
           sendJson(res, 500, {
             success: false,
-            error: `Gagal menyimpan data siswa ke Firestore: ${e?.message || 'Database error'}`
+            error: `Gagal menyimpan data siswa ke Firestore: ${extractServerErrorMessage(e, 'Database error')}`
           });
           return true;
         }
@@ -6129,7 +6160,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
             console.error('Firestore student update error:', e);
             sendJson(res, 500, {
               success: false,
-              error: `Gagal memperbarui data siswa di Firestore: ${e?.message || 'Database error'}`
+              error: `Gagal memperbarui data siswa di Firestore: ${extractServerErrorMessage(e, 'Database error')}`
             });
             return true;
           }
@@ -6241,7 +6272,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           console.error('Firestore delete student error:', e);
           sendJson(res, 500, {
             success: false,
-            error: `Gagal menghapus data siswa dari Firestore: ${e?.message || 'Database error'}`
+            error: `Gagal menghapus data siswa dari Firestore: ${extractServerErrorMessage(e, 'Database error')}`
           });
           return true;
         }
@@ -6281,7 +6312,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           fileBuffer = Buffer.from(String(body.fileBase64), 'base64');
         }
       } catch (parseErr: any) {
-        const msg = parseErr?.message || 'Gagal membaca berkas gambar.';
+        const msg = extractServerErrorMessage(parseErr, 'Gagal membaca berkas gambar.');
         const status = msg.includes('maksimal') || msg.includes('Payload') ? 413 : 400;
         sendJson(res, status, { success: false, error: msg });
         return true;
@@ -6410,7 +6441,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       if (!fileId || fileId === 'image') {
-        sendJson(res, 400, { error: 'File ID tidak valid' });
+        sendJson(res, 400, { success: false, error: 'File ID tidak valid' });
         return true;
       }
 
@@ -6473,7 +6504,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
       if (!token) {
-        sendJson(res, 401, { error: 'Otorisasi Google Drive diperlukan. Silakan hubungkan akun Google Anda.' });
+        sendJson(res, 401, { success: false, error: 'Otorisasi Google Drive diperlukan. Silakan hubungkan akun Google Anda.' });
         return true;
       }
 
@@ -6481,7 +6512,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { fileName, mimeType, fileBase64, fileSize } = body;
 
       if (!fileBase64) {
-        sendJson(res, 400, { error: 'Data berkas gambar tidak ditemukan.' });
+        sendJson(res, 400, { success: false, error: 'Data berkas gambar tidak ditemukan.' });
         return true;
       }
 
@@ -6489,7 +6520,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
       const cleanMime = String(mimeType || 'image/png').toLowerCase().trim();
       if (!allowedMimes.includes(cleanMime)) {
-        sendJson(res, 400, { error: 'Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.' });
+        sendJson(res, 400, { success: false, error: 'Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.' });
         return true;
       }
 
@@ -6497,7 +6528,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const maxSize = 5 * 1024 * 1024;
       const fileBuffer = Buffer.from(fileBase64, 'base64');
       if (fileBuffer.length > maxSize || (fileSize && Number(fileSize) > maxSize)) {
-        sendJson(res, 400, { error: 'Ukuran gambar melebihi batas maksimal 5 MB.' });
+        sendJson(res, 400, { success: false, error: 'Ukuran gambar melebihi batas maksimal 5 MB.' });
         return true;
       }
 
@@ -6530,12 +6561,12 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
             const createErr = await createFolderRes.json();
             console.warn('CBT_BANK_SOAL folder creation notice:', createErr);
             if (createFolderRes.status === 401) {
-              sendJson(res, 401, { error: 'Sesi Google Drive telah berakhir. Silakan otorisasi ulang.' });
+              sendJson(res, 401, { success: false, error: 'Sesi Google Drive telah berakhir. Silakan otorisasi ulang.' });
               return true;
             }
           }
         } catch (folderErr: any) {
-          console.warn('Folder creation bypassed:', folderErr.message);
+          console.warn('Folder creation bypassed:', extractServerErrorMessage(folderErr, 'Folder check skipped'));
         }
       }
 
@@ -6609,10 +6640,10 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
             uploadErr = {};
           }
           if (uploadRes.status === 401) {
-            sendJson(res, 401, { error: 'Sesi Google Drive telah berakhir. Silakan otorisasi ulang.' });
+            sendJson(res, 401, { success: false, error: 'Sesi Google Drive telah berakhir. Silakan otorisasi ulang.' });
             return true;
           }
-          throw new Error(uploadErr.error?.message || 'Gagal mengunggah berkas ke Google Drive');
+          throw new Error(extractServerErrorMessage(uploadErr?.error || uploadErr, 'Gagal mengunggah berkas ke Google Drive'));
         }
 
         const rawUploadText = await uploadRes.text();
@@ -6623,7 +6654,10 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         }
       } catch (uploadErr: any) {
         console.error('File upload error:', uploadErr);
-        sendJson(res, 500, { error: 'Gagal mengunggah ke Google Drive: ' + uploadErr.message });
+        sendJson(res, 500, {
+          success: false,
+          error: 'Gagal mengunggah ke Google Drive: ' + extractServerErrorMessage(uploadErr, 'Upload gagal')
+        });
         return true;
       }
 
@@ -6698,12 +6732,12 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         const { schoolName, schoolNpsn, schoolAddress, principalName, principalNip, academicYear } = body;
 
         if (!schoolName || !String(schoolName).trim()) {
-          sendJson(res, 400, { error: 'Nama Sekolah wajib diisi' });
+          sendJson(res, 400, { success: false, error: 'Nama Sekolah wajib diisi' });
           return true;
         }
 
         if (!schoolNpsn || !String(schoolNpsn).trim()) {
-          sendJson(res, 400, { error: 'NPSN Sekolah wajib diisi' });
+          sendJson(res, 400, { success: false, error: 'NPSN Sekolah wajib diisi' });
           return true;
         }
 
@@ -6740,11 +6774,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
     }
 
-    sendJson(res, 404, { error: 'API route not found' });
+    sendJson(res, 404, { success: false, error: 'API route not found' });
     return true;
   } catch (error: any) {
     console.error('API Error:', error);
-    sendJson(res, 500, { error: error.message || 'Internal server error' });
+    sendJson(res, 500, { success: false, error: extractServerErrorMessage(error, 'Internal server error') });
     return true;
   }
 }

@@ -5,7 +5,8 @@ import {
   isPrimaryAdmin,
   parseSafeJsonResponse,
   hashPasswordClient,
-  extractErrorMessage
+  extractErrorMessage,
+  toSafeText
 } from '../../lib/adminAuth';
 import { db } from '../../lib/firebase';
 import {
@@ -38,16 +39,17 @@ interface SecondaryAdminManagerViewProps {
 }
 
 function mapDocToSecondaryAdmin(uid: string, data: Record<string, any>): SecondaryAdminAccount {
+  const safeUsername = toSafeText(data.username, uid);
   return {
-    uid: String(data.uid || uid),
-    username: String(data.username || uid),
-    displayName: String(data.displayName || 'Admin Kedua CBT'),
-    email: String(data.email || `${data.username || uid}@sdntanjungrejo2.sch.id`),
+    uid: toSafeText(data.uid, uid),
+    username: safeUsername,
+    displayName: toSafeText(data.displayName, 'Admin Kedua CBT'),
+    email: toSafeText(data.email, `${safeUsername}@sdntanjungrejo2.sch.id`),
     adminRole: 'ADMIN_KEDUA',
     isActive: data.isActive !== false,
     isDefaultPassword: !!data.isDefaultPassword,
-    createdAt: data.createdAt || '',
-    updatedAt: data.updatedAt || ''
+    createdAt: toSafeText(data.createdAt, ''),
+    updatedAt: toSafeText(data.updatedAt, '')
   };
 }
 
@@ -279,7 +281,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
       setCreateError('Username "admin" khusus untuk Admin Utama dan tidak boleh digunakan.');
       return;
     }
-    if (accounts.some(acc => acc.username.toLowerCase() === cleanUsername)) {
+    if (accounts.some(acc => toSafeText(acc.username, '').toLowerCase() === cleanUsername)) {
       setCreateError(`Username "${cleanUsername}" sudah digunakan oleh akun lain.`);
       return;
     }
@@ -417,7 +419,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
     }
     if (
       accounts.some(
-        acc => acc.uid !== editingAccount.uid && acc.username.toLowerCase() === cleanUsername
+        acc => acc.uid !== editingAccount.uid && toSafeText(acc.username, '').toLowerCase() === cleanUsername
       )
     ) {
       setEditError(`Username "${cleanUsername}" sudah digunakan.`);
@@ -837,9 +839,9 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-black text-slate-900">{acc.displayName}</span>
+                      <span className="text-sm font-black text-slate-900">{toSafeText(acc.displayName, 'Admin Kedua')}</span>
                       <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-800">
-                        @{acc.username}
+                        @{toSafeText(acc.username, '-')}
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -943,7 +945,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
             <form onSubmit={handleCreateAccount} className="p-6 space-y-4">
               {createError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-                  {createError}
+                  {extractErrorMessage(createError, 'Gagal membuat akun Admin Kedua.')}
                 </div>
               )}
 
@@ -1042,7 +1044,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
                 <Pencil className="w-5 h-5 text-amber-400" />
                 <div>
                   <h3 className="text-sm font-extrabold">Ubah Username Admin Kedua</h3>
-                  <p className="text-[11px] text-slate-300">Akun saat ini: @{editingAccount.username}</p>
+                  <p className="text-[11px] text-slate-300">Akun saat ini: @{toSafeText(editingAccount.username, '-')}</p>
                 </div>
               </div>
               <button
@@ -1057,7 +1059,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
             <form onSubmit={handleUpdateUsername} className="p-6 space-y-4">
               {editError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-                  {editError}
+                  {extractErrorMessage(editError, 'Gagal memperbarui username.')}
                 </div>
               )}
 
@@ -1118,7 +1120,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
                 <KeyRound className="w-5 h-5 text-amber-400" />
                 <div>
                   <h3 className="text-sm font-extrabold">Ubah Password Admin Kedua</h3>
-                  <p className="text-[11px] text-slate-300">@{passwordTarget.username}</p>
+                  <p className="text-[11px] text-slate-300">@{toSafeText(passwordTarget.username, '-')}</p>
                 </div>
               </div>
               <button
@@ -1133,7 +1135,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
             <form onSubmit={handleUpdatePassword} className="p-6 space-y-4">
               {passwordError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-                  {passwordError}
+                  {extractErrorMessage(passwordError, 'Gagal mengubah password.')}
                 </div>
               )}
 
@@ -1192,7 +1194,7 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-rose-200 overflow-hidden p-6 space-y-4">
             <h3 className="text-base font-black text-rose-950">Hapus Akun Admin Kedua?</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Apakah Anda yakin ingin menghapus akun <strong>@{deleteTarget.username}</strong> ({deleteTarget.displayName})? Akun yang dihapus tidak lagi dapat digunakan untuk login.
+              Apakah Anda yakin ingin menghapus akun <strong>@{toSafeText(deleteTarget.username, '-')}</strong> ({toSafeText(deleteTarget.displayName, 'Admin Kedua')})? Akun yang dihapus tidak lagi dapat digunakan untuk login.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button

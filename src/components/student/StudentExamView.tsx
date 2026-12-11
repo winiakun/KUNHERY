@@ -4,7 +4,7 @@ import { db } from '../../lib/firebase';
 import { collection, doc, getDocs, getDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { gradeExamAttempt, QuestionData } from '../../lib/grading';
 import { parseValidKkm } from '../../lib/kkm';
-import { extractErrorMessage } from '../../lib/adminAuth';
+import { extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 import {
   Clock,
   CheckCircle,
@@ -208,12 +208,12 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           setConfirmationError(null);
         }
 
-        let liveSubName = exData.subjectName || studentSession.exam?.subjectName || 'Mata Pelajaran';
+        let liveSubName = toSafeText(exData.subjectName || studentSession.exam?.subjectName, 'Mata Pelajaran');
         if (exData.subjectId) {
           try {
             const subSnap = await getDoc(doc(db, 'subjects', exData.subjectId));
             if (subSnap.exists() && subSnap.data()?.name) {
-              liveSubName = subSnap.data().name;
+              liveSubName = toSafeText(subSnap.data().name, liveSubName);
             }
           } catch {
             // ignore
@@ -227,17 +227,17 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             ...prev,
             exam: {
               ...prev.exam,
-              title: exData.title || prev.exam.title,
-              code: exData.code || prev.exam.code,
-              subjectId: exData.subjectId || prev.exam.subjectId,
+              title: toSafeText(exData.title, prev.exam.title),
+              code: toSafeText(exData.code, prev.exam.code),
+              subjectId: toSafeText(exData.subjectId, prev.exam.subjectId),
               subjectName: liveSubName,
-              description: exData.description || prev.exam.description,
+              description: toSafeText(exData.description, prev.exam.description),
               durationMinutes: Number(exData.durationMinutes) || prev.exam.durationMinutes,
               questionCount: qList.length > 0 ? qList.length : (Number(exData.questionCount) || prev.exam.questionCount),
               selectedQuestionIds: qList,
               kkm: parseValidKkm(exData.kkm) ?? prev.exam.kkm,
               publishResults: exData.publishResults !== false,
-              status: exData.status
+              status: toSafeText(exData.status, prev.exam.status)
             }
           };
           try {
@@ -433,9 +433,9 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           Object.keys(serverAnswersRaw).forEach(qId => {
             const entry = serverAnswersRaw[qId];
             restoredAnswers[qId] = {
-              answer: entry?.answer || '',
+              answer: toSafeText(entry?.answer, ''),
               isFlagged: !!entry?.isFlagged,
-              updatedAt: entry?.updatedAt || undefined
+              updatedAt: entry?.updatedAt ? toSafeText(entry.updatedAt, '') || undefined : undefined
             };
             const ts = entry?.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
             if (!isNaN(ts)) serverTimestamps[qId] = ts;
@@ -521,18 +521,10 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           body: JSON.stringify({ studentId, examId })
         });
 
-        const contentType = res.headers.get('content-type') || '';
-        let data: any = null;
+        const parsed = await parseSafeJsonResponse(res);
+        const data = parsed.isJson ? parsed.data : null;
 
-        if (contentType.includes('application/json')) {
-          try {
-            data = await res.json();
-          } catch {
-            // ignore parse error
-          }
-        }
-
-        if (res.ok && data?.success) {
+        if (parsed.isJson && parsed.ok && data?.success) {
           if (data.timeExpired && data.result) {
             completeFromExpiredServerResult(data.result);
             setIsStartingExam(false);
@@ -549,8 +541,8 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           const authoritativeDeadline = deadline + clientDiff;
 
           applyRestoredSession({
-            resolvedAttemptId: data.attemptId,
-            qList: data.questions || [],
+            resolvedAttemptId: toSafeText(data.attemptId, ''),
+            qList: Array.isArray(data.questions) ? data.questions : [],
             authoritativeDeadlineMs: authoritativeDeadline,
             serverAnswersRaw: data.answers || {},
             serverQuestionNumber: data.currentQuestionNumber,
@@ -558,17 +550,20 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           });
           started = true;
         } else if (
-          contentType.includes('application/json') &&
-          !res.ok &&
-          (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) &&
+          parsed.isJson &&
+          !parsed.ok &&
+          (parsed.status === 400 || parsed.status === 401 || parsed.status === 403 || parsed.status === 404) &&
           data?.success === false
         ) {
           rejectedByServer = true;
-          if (res.status === 403 && (data?.alreadyCompleted || isAutoResume)) {
+          if (parsed.status === 403 && (data?.alreadyCompleted || isAutoResume)) {
             updateExistingAttemptId(null);
           }
           setConfirmationError(
-            extractErrorMessage(data?.error || data?.message, 'Tidak dapat memulai ujian karena validasi server menolak.')
+            extractErrorMessage(
+              data?.error || data?.message || parsed.errorMessage,
+              'Tidak dapat memulai ujian karena validasi server menolak.'
+            )
           );
         }
       } catch {
@@ -663,17 +658,17 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
               qList.push({
                 id: qSnap.id,
                 type: d.type || 'MULTIPLE_CHOICE',
-                questionText: d.questionText || '',
-                imageUrl: d.imageUrl,
-                driveFileId: d.driveFileId,
+                questionText: toSafeText(d.questionText, ''),
+                imageUrl: toSafeText(d.imageUrl, '') || undefined,
+                driveFileId: toSafeText(d.driveFileId, '') || undefined,
                 weight: Number(d.weight) || 20,
                 options: examData.shuffleOptions
                   ? deterministicShuffleList(rawOpts, `${resolvedAttemptSeed}:${qSnap.id}`)
                   : rawOpts,
                 statements: d.statements
                   ? d.statements.map((s: any) => ({
-                      key: s.key,
-                      text: s.text,
+                      key: toSafeText(s.key, ''),
+                      text: toSafeText(s.text, ''),
                       score: Number(s.score) || 0
                     }))
                   : undefined
@@ -1114,18 +1109,10 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         })
       });
 
-      const contentType = res.headers.get('content-type') || '';
-      let data: any = null;
+      const parsed = await parseSafeJsonResponse(res);
+      const data = parsed.isJson ? parsed.data : null;
 
-      if (contentType.includes('application/json')) {
-        try {
-          data = await res.json();
-        } catch {
-          // ignore parse error
-        }
-      }
-
-      if (res.ok && data?.success) {
+      if (parsed.isJson && parsed.ok && data?.success) {
         if (sId && eId) {
           clearPendingAnswerQueue(sId, eId, attemptId);
           try {
@@ -1675,8 +1662,8 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
                 <Sparkles className="w-4 h-4" />
                 <span>Konfirmasi Persiapan Ujian</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black">{studentSession?.exam?.title}</h1>
-              <p className="text-blue-200 text-sm mt-1">Mata Pelajaran: {studentSession?.exam?.subjectName}</p>
+              <h1 className="text-xl sm:text-2xl font-black">{toSafeText(studentSession?.exam?.title, 'Ujian CBT')}</h1>
+              <p className="text-blue-200 text-sm mt-1">Mata Pelajaran: {toSafeText(studentSession?.exam?.subjectName, '-')}</p>
             </div>
 
             <button
@@ -1695,20 +1682,20 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
               <div>
                 <span className="text-xs text-slate-500 font-semibold block">Nama Peserta</span>
-                <span className="text-base font-bold text-slate-900">{studentSession?.student.name}</span>
+                <span className="text-base font-bold text-slate-900">{toSafeText(studentSession?.student?.name, 'Siswa')}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 font-semibold block">Nomor Induk Siswa (NIS)</span>
-                <span className="text-base font-bold text-slate-900 font-mono">{studentSession?.student.nis}</span>
+                <span className="text-base font-bold text-slate-900 font-mono">{toSafeText(studentSession?.student?.nis, '-')}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 font-semibold block">Kelas</span>
-                <span className="text-base font-bold text-blue-900">{studentSession?.student.className}</span>
+                <span className="text-base font-bold text-blue-900">{toSafeText(studentSession?.student?.className, 'Kelas')}</span>
               </div>
               <div>
                 <span className="text-xs text-slate-500 font-semibold block">Alokasi Waktu</span>
                 <span className="text-base font-bold text-emerald-700">
-                  {studentSession?.exam?.durationMinutes} Menit
+                  {toSafeText(studentSession?.exam?.durationMinutes, '45')} Menit
                 </span>
               </div>
               <div>
@@ -1766,7 +1753,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
                   {agreementWarning && (
                     <div className="flex items-center gap-1.5 mt-2.5 text-xs font-bold text-rose-700 bg-white/80 p-2 rounded-xl border border-rose-200">
                       <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-                      <span>{agreementWarning}</span>
+                      <span>{extractErrorMessage(agreementWarning, 'Harap setujui petunjuk ujian.')}</span>
                     </div>
                   )}
                 </div>
@@ -1777,7 +1764,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             {confirmationError && (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
                 <AlertTriangle className="w-5 h-5 shrink-0 text-rose-600" />
-                <span className="flex-1">{confirmationError}</span>
+                <span className="flex-1">{extractErrorMessage(confirmationError, 'Terjadi kesalahan saat memulai ujian.')}</span>
               </div>
             )}
 
@@ -1861,10 +1848,10 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             </div>
             <div className="min-w-0">
               <div className="font-extrabold text-sm sm:text-base truncate tracking-tight">
-                {studentSession?.student.name}
+                {toSafeText(studentSession?.student?.name, 'Siswa')}
               </div>
               <div className="text-xs text-blue-300 truncate">
-                NIS: {studentSession?.student.nis} • {studentSession?.student.className}
+                NIS: {toSafeText(studentSession?.student?.nis, '-')} • {toSafeText(studentSession?.student?.className, 'Kelas')}
               </div>
             </div>
           </div>
@@ -1872,10 +1859,10 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           {/* Center Title (hidden on small mobile) */}
           <div className="hidden md:block text-center min-w-0 flex-1 px-4">
             <div className="text-xs font-semibold text-blue-300 uppercase tracking-wider truncate">
-              {studentSession?.exam?.subjectName}
+              {toSafeText(studentSession?.exam?.subjectName, '-')}
             </div>
             <div className="text-sm font-bold text-white truncate">
-              {studentSession?.exam?.title}
+              {toSafeText(studentSession?.exam?.title, 'Ujian CBT')}
             </div>
           </div>
 
@@ -1938,7 +1925,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center gap-2.5">
               <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
-              <span>{submitError}</span>
+              <span>{extractErrorMessage(submitError, 'Gagal mengumpulkan ujian.')}</span>
             </div>
             <button
               type="button"

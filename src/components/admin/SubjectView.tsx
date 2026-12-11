@@ -14,6 +14,7 @@ import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Subject } from '../../types';
 import { Plus, Edit2, Trash2, BookOpen, CheckCircle, XCircle } from 'lucide-react';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 
 interface SubjectViewProps {
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
@@ -113,7 +114,7 @@ export const SubjectView: React.FC<SubjectViewProps> = ({ onShowToast }) => {
       }
       setShowAddEditModal(false);
     } catch (err: any) {
-      onShowToast('Gagal menyimpan mata pelajaran: ' + err.message, 'error');
+      onShowToast('Gagal menyimpan mata pelajaran: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -121,11 +122,11 @@ export const SubjectView: React.FC<SubjectViewProps> = ({ onShowToast }) => {
     if (!subjectToDelete) return;
     try {
       await deleteDoc(doc(db, 'subjects', subjectToDelete.id));
-      onShowToast(`Mata pelajaran ${subjectToDelete.name} berhasil dihapus`, 'success');
+      onShowToast(`Mata pelajaran ${toSafeText(subjectToDelete.name, '')} berhasil dihapus`, 'success');
       setShowDeleteModal(false);
       setSubjectToDelete(null);
     } catch (err: any) {
-      onShowToast('Gagal menghapus: ' + err.message, 'error');
+      onShowToast('Gagal menghapus: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -162,7 +163,7 @@ export const SubjectView: React.FC<SubjectViewProps> = ({ onShowToast }) => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200/80">
-                    {sub.code}
+                    {toSafeText(sub.code, '-')}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 text-[11px] font-bold ${
@@ -174,7 +175,7 @@ export const SubjectView: React.FC<SubjectViewProps> = ({ onShowToast }) => {
                   </span>
                 </div>
 
-                <h4 className="text-lg font-black text-slate-900 leading-snug">{sub.name}</h4>
+                <h4 className="text-lg font-black text-slate-900 leading-snug">{toSafeText(sub.name, 'Mata Pelajaran')}</h4>
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-1.5">

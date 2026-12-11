@@ -1,6 +1,6 @@
 import { db } from './firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import { extractErrorMessage } from './adminAuth';
+import { extractErrorMessage, parseSafeJsonResponse } from './adminAuth';
 
 export interface PendingAnswerEntry {
   attemptId: string;
@@ -219,10 +219,10 @@ export async function syncPendingAnswersToServer(params: {
       })
     });
 
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (contentType.includes('application/json')) {
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
+    const parsed = await parseSafeJsonResponse<any>(res);
+    if (parsed.isJson) {
+      const data = parsed.data || {};
+      if (parsed.ok && data?.success) {
         removeSyncedPendingAnswers(studentId, examId, attemptId, items);
         return { ok: true, savedAt: data.savedAt, serverTime: data.serverTime };
       }
@@ -234,7 +234,7 @@ export async function syncPendingAnswersToServer(params: {
       }
       return {
         ok: false,
-        error: extractErrorMessage(data?.error, `Server error (${res.status})`)
+        error: parsed.errorMessage || extractErrorMessage(data?.error, `Server error (${res.status})`)
       };
     }
   } catch {
@@ -273,7 +273,7 @@ export async function syncPendingAnswersToServer(params: {
     return {
       ok: false,
       offline: typeof navigator !== 'undefined' && !navigator.onLine,
-      error: err?.message || 'Gagal menyimpan ke server'
+      error: extractErrorMessage(err, 'Gagal menyimpan ke server')
     };
   }
 }

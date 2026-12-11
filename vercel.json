@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/**/*.ts": {
-      "includeFiles": "server/**"
+      "includeFiles": "{server/**,firebase-applet-config.json}"
     }
   },
   "rewrites": [

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { parseValidKkm } from '../../lib/kkm';
+import { extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 
 interface ExamManagerViewProps {
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
@@ -278,7 +279,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
       }
       setShowAddEditModal(false);
     } catch (err: any) {
-      onShowToast('Gagal menyimpan ujian: ' + err.message, 'error');
+      onShowToast('Gagal menyimpan ujian: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -296,9 +297,9 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
         status: newStatus,
         updatedAt: new Date().toISOString()
       });
-      onShowToast(`Status ujian ${ex.title} diubah menjadi ${newStatus}`, 'info');
+      onShowToast(`Status ujian ${toSafeText(ex.title, '')} diubah menjadi ${newStatus}`, 'info');
     } catch (err: any) {
-      onShowToast('Gagal mengubah status: ' + err.message, 'error');
+      onShowToast('Gagal mengubah status: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -311,7 +312,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
       });
       onShowToast(`Token baru dibuat: ${newToken}`, 'success');
     } catch (err: any) {
-      onShowToast('Gagal membuat token baru: ' + err.message, 'error');
+      onShowToast('Gagal membuat token baru: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -330,11 +331,11 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
         updatedAt: new Date().toISOString()
       });
       onShowToast(
-        `Token ujian ${ex.token} sekarang ${!ex.isTokenActive ? 'Aktif' : 'Dinonaktifkan'}`,
+        `Token ujian ${toSafeText(ex.token, '')} sekarang ${!ex.isTokenActive ? 'Aktif' : 'Dinonaktifkan'}`,
         'info'
       );
     } catch (err: any) {
-      onShowToast('Gagal mengubah status token: ' + err.message, 'error');
+      onShowToast('Gagal mengubah status token: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -342,11 +343,11 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
     if (!examToDelete) return;
     try {
       await deleteDoc(doc(db, 'exams', examToDelete.id));
-      onShowToast(`Ujian ${examToDelete.title} berhasil dihapus`, 'success');
+      onShowToast(`Ujian ${toSafeText(examToDelete.title, '')} berhasil dihapus`, 'success');
       setShowDeleteModal(false);
       setExamToDelete(null);
     } catch (err: any) {
-      onShowToast('Gagal menghapus ujian: ' + err.message, 'error');
+      onShowToast('Gagal menghapus ujian: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -417,13 +418,13 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                     <div className="flex items-center gap-2">
                       {getStatusBadge(ex.status)}
                       <span className="font-mono text-xs font-bold text-slate-400">
-                        {ex.code || 'NO-CODE'}
+                        {toSafeText(ex.code, 'NO-CODE')}
                       </span>
                       <span className="text-xs font-bold text-blue-900">
-                        • {ex.subjectName}
+                        • {toSafeText(ex.subjectName, 'Mata Pelajaran')}
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-slate-900">{ex.title}</h4>
+                    <h4 className="text-lg font-black text-slate-900">{toSafeText(ex.title, 'Ujian CBT')}</h4>
                   </div>
 
                   {/* Token Pill & Actions */}
@@ -432,7 +433,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">TOKEN SESI</span>
                       <div className="flex items-center gap-2">
                         <span className={`text-xl font-black font-mono tracking-widest ${ex.isTokenActive ? 'text-blue-950' : 'text-slate-400 line-through'}`}>
-                          {ex.token}
+                          {toSafeText(ex.token, '-')}
                         </span>
                         {!ex.isTokenActive && (
                           <span className="text-[10px] text-rose-600 font-bold">(Nonaktif)</span>
@@ -442,7 +443,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
 
                     <button
                       type="button"
-                      onClick={() => handleCopyToken(ex.token)}
+                      onClick={() => handleCopyToken(toSafeText(ex.token, ''))}
                       className="p-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white transition-colors cursor-pointer"
                       title="Salin Token"
                     >
@@ -465,21 +466,21 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                     <Clock className="w-4 h-4 text-slate-400 shrink-0" />
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">Durasi Ujian</span>
-                      <span className="font-bold text-slate-900">{ex.durationMinutes} Menit</span>
+                      <span className="font-bold text-slate-900">{Number(ex.durationMinutes) || 0} Menit</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <FileText className="w-4 h-4 text-slate-400 shrink-0" />
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">Jumlah Soal</span>
-                      <span className="font-bold text-slate-900">{(ex.selectedQuestionIds || ex.questionIds || []).length} Soal ({ex.totalWeight} Poin)</span>
+                      <span className="font-bold text-slate-900">{(ex.selectedQuestionIds || ex.questionIds || []).length} Soal ({Number(ex.totalWeight) || 0} Poin)</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-slate-400 shrink-0" />
                     <div className="min-w-0">
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">Kelas Diizinkan</span>
-                      <span className="font-bold text-slate-900 truncate block">{allowedClassesDisplay}</span>
+                      <span className="font-bold text-slate-900 truncate block">{toSafeText(allowedClassesDisplay, 'Semua Kelas')}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -642,7 +643,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                   >
                     {subjects.map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.name}
+                        {toSafeText(s.name, 'Mata Pelajaran')}
                       </option>
                     ))}
                   </select>
@@ -744,7 +745,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                           onChange={() => handleToggleClass(c.id)}
                           className="w-4 h-4 rounded text-blue-900 focus:ring-blue-900"
                         />
-                        <span>{c.name}</span>
+                        <span>{toSafeText(c.name, 'Kelas')}</span>
                       </label>
                     );
                   })}
@@ -791,7 +792,7 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-0.5">
-                              <span className="font-bold text-slate-900">Kelas {q.gradeLevel}</span>
+                              <span className="font-bold text-slate-900">Kelas {toSafeText(q.gradeLevel, '-')}</span>
                               <span className="text-slate-400">•</span>
                               <span className="font-bold text-blue-900">
                                 {q.type === 'COMPLEX_MULTIPLE_CHOICE'
@@ -807,9 +808,9 @@ export const ExamManagerView: React.FC<ExamManagerViewProps> = ({ onShowToast })
                                   : 'Uraian'}
                               </span>
                               <span className="text-slate-400">•</span>
-                              <span className="font-bold text-emerald-700">{q.weight} Poin</span>
+                              <span className="font-bold text-emerald-700">{toSafeText(q.weight, '0')} Poin</span>
                             </div>
-                            <p className="text-slate-700 truncate">{q.questionText}</p>
+                            <p className="text-slate-700 truncate">{toSafeText(q.questionText, '')}</p>
                           </div>
                         </label>
                       );

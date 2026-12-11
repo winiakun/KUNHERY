@@ -11,6 +11,7 @@ import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { SchoolClass, Student } from '../../types';
 import { Plus, Edit2, Trash2, Building2, Users, CheckCircle, XCircle } from 'lucide-react';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { extractErrorMessage, toSafeText } from '../../lib/adminAuth';
 
 interface ClassViewProps {
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
@@ -112,7 +113,7 @@ export const ClassView: React.FC<ClassViewProps> = ({ onShowToast }) => {
       }
       setShowAddEditModal(false);
     } catch (err: any) {
-      onShowToast('Gagal menyimpan kelas: ' + err.message, 'error');
+      onShowToast('Gagal menyimpan kelas: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -120,11 +121,11 @@ export const ClassView: React.FC<ClassViewProps> = ({ onShowToast }) => {
     if (!classToDelete) return;
     try {
       await deleteDoc(doc(db, 'classes', classToDelete.id));
-      onShowToast(`Kelas ${classToDelete.name} berhasil dihapus`, 'success');
+      onShowToast(`Kelas ${toSafeText(classToDelete.name, '')} berhasil dihapus`, 'success');
       setShowDeleteModal(false);
       setClassToDelete(null);
     } catch (err: any) {
-      onShowToast('Gagal menghapus kelas: ' + err.message, 'error');
+      onShowToast('Gagal menghapus kelas: ' + extractErrorMessage(err, 'Terjadi kesalahan.'), 'error');
     }
   };
 
@@ -163,7 +164,7 @@ export const ClassView: React.FC<ClassViewProps> = ({ onShowToast }) => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-200/60 uppercase">
-                      Tingkat {cls.gradeLevel}
+                      Tingkat {toSafeText(cls.gradeLevel, '-')}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 text-[11px] font-bold ${
@@ -175,8 +176,8 @@ export const ClassView: React.FC<ClassViewProps> = ({ onShowToast }) => {
                     </span>
                   </div>
 
-                  <h4 className="text-xl font-black text-slate-900">{cls.name}</h4>
-                  <p className="text-xs text-slate-500">Tahun Ajaran: {cls.academicYear || '2024/2025'}</p>
+                  <h4 className="text-xl font-black text-slate-900">{toSafeText(cls.name, 'Kelas')}</h4>
+                  <p className="text-xs text-slate-500">Tahun Ajaran: {toSafeText(cls.academicYear, '2024/2025')}</p>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">

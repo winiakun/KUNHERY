@@ -26,11 +26,12 @@ export const ADMIN_KEDUA_ALLOWED_TABS: AdminMenuTab[] = [
   'about'
 ];
 
-export function resolveAdminTier(user?: Pick<AdminUser, 'username' | 'adminRole'> | null): AdminTier {
+export function resolveAdminTier(user?: { username?: unknown; adminRole?: unknown } | null): AdminTier {
   if (!user) return 'ADMIN_KEDUA';
   if (user.adminRole === 'ADMIN_KEDUA') return 'ADMIN_KEDUA';
   if (user.adminRole === 'ADMIN_UTAMA') return 'ADMIN_UTAMA';
-  return user.username?.toLowerCase() === 'admin2' ? 'ADMIN_KEDUA' : 'ADMIN_UTAMA';
+  const uname = typeof user.username === 'string' ? user.username.toLowerCase() : '';
+  return uname === 'admin2' ? 'ADMIN_KEDUA' : 'ADMIN_UTAMA';
 }
 
 export function isPrimaryAdmin(user?: AdminUser | null): boolean {
@@ -99,6 +100,100 @@ export function getStoredAdminToken(): string {
   }
 }
 
+export function toSafeText(value: unknown, fallback = ''): string {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : fallback;
+  if (typeof value === 'boolean') return String(value);
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? fallback : value.toLocaleString('id-ID');
+  }
+  if (Array.isArray(value)) {
+    const joined = value.map(item => toSafeText(item, '')).filter(Boolean).join(', ');
+    return joined || fallback;
+  }
+  if (typeof value === 'object') {
+    const rec = value as Record<string, any>;
+    if (typeof rec.toDate === 'function') {
+      try {
+        const d = rec.toDate();
+        if (d instanceof Date && !Number.isNaN(d.getTime())) {
+          return d.toLocaleString('id-ID');
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const sec = rec.seconds ?? rec._seconds;
+    if (typeof sec === 'number' && Number.isFinite(sec)) {
+      return new Date(sec * 1000).toLocaleString('id-ID');
+    }
+    const extracted = extractErrorMessage(rec, '');
+    if (extracted) return extracted;
+    return fallback;
+  }
+  return fallback;
+}
+
+export function normalizeAdminUser(raw: any): AdminUser | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const username = toSafeText(raw.username, '').trim();
+  const uid = toSafeText(raw.uid, username).trim();
+  if (!username && !uid) return null;
+  const cleanUsername = username || uid;
+  const displayName = toSafeText(raw.displayName, 'Administrator CBT').trim() || 'Administrator CBT';
+  const email = toSafeText(raw.email, `${cleanUsername}@sdntanjungrejo2.sch.id`).trim();
+  return {
+    uid: uid || cleanUsername,
+    username: cleanUsername,
+    displayName,
+    email,
+    role: 'ADMIN',
+    adminRole: resolveAdminTier({ username: cleanUsername, adminRole: raw.adminRole }),
+    isActive: raw.isActive !== false,
+    isDefaultPassword: !!raw.isDefaultPassword,
+    createdAt: toSafeText(raw.createdAt, new Date().toISOString()),
+    ...(raw.updatedAt !== undefined ? { updatedAt: toSafeText(raw.updatedAt, '') } : {}),
+    ...(raw.createdBy !== undefined ? { createdBy: toSafeText(raw.createdBy, '') } : {})
+  };
+}
+
+export function normalizeStudentSession<T extends Record<string, any>>(raw: any): T | null {
+  if (!raw || typeof raw !== 'object' || !raw.student || typeof raw.student !== 'object') {
+    return null;
+  }
+  const nis = toSafeText(raw.student.nis, '').trim();
+  if (!nis) return null;
+  const student = {
+    id: toSafeText(raw.student.id, ''),
+    nis,
+    name: toSafeText(raw.student.name ?? raw.student.nama, 'Siswa'),
+    classId: toSafeText(raw.student.classId ?? raw.student.kelasId, ''),
+    className: toSafeText(raw.student.className ?? raw.student.kelas, 'Kelas')
+  };
+  const exam = raw.exam && typeof raw.exam === 'object'
+    ? {
+        ...raw.exam,
+        id: toSafeText(raw.exam.id, ''),
+        title: toSafeText(raw.exam.title, 'Ujian CBT'),
+        code: toSafeText(raw.exam.code, ''),
+        subjectId: toSafeText(raw.exam.subjectId, ''),
+        subjectName: toSafeText(raw.exam.subjectName, 'Mata Pelajaran'),
+        description: toSafeText(raw.exam.description, ''),
+        durationMinutes: Number(raw.exam.durationMinutes) || 60,
+        questionCount: Number(raw.exam.questionCount) || 0,
+        publishResults: raw.exam.publishResults !== false
+      }
+    : null;
+
+  return {
+    ...raw,
+    student,
+    exam,
+    existingAttemptId: raw.existingAttemptId ? toSafeText(raw.existingAttemptId, '') || null : null
+  } as T;
+}
+
 export function getStoredAdminSession(): AdminUser | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -107,7 +202,7 @@ export function getStoredAdminSession(): AdminUser | null {
       localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed?.username ? (parsed as AdminUser) : null;
+    return normalizeAdminUser(parsed);
   } catch {
     return null;
   }
@@ -116,7 +211,8 @@ export function getStoredAdminSession(): AdminUser | null {
 export function saveStoredAdminSession(user: AdminUser, token?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    const serialized = JSON.stringify(user);
+    const safeUser = normalizeAdminUser(user) || user;
+    const serialized = JSON.stringify(safeUser);
     sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, serialized);
     if (token) {
       sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);

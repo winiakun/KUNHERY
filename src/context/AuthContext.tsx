@@ -24,7 +24,10 @@ import {
   getAdminAuthHeaders,
   parseSafeJsonResponse,
   hashPasswordClient,
-  extractErrorMessage
+  extractErrorMessage,
+  normalizeAdminUser,
+  normalizeStudentSession,
+  toSafeText
 } from '../lib/adminAuth';
 
 export interface SelectedStudentExam {
@@ -104,10 +107,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (savedStudentSession) {
         const parsed = JSON.parse(savedStudentSession);
         if (parsed?.student?.nis) {
-          setStudentSession(parsed);
-          setRole('STUDENT');
-          setIsLoading(false);
-          return;
+          const normalizedStudent = normalizeStudentSession<StudentSession>(parsed);
+          if (normalizedStudent) {
+            setStudentSession(normalizedStudent);
+            setRole('STUDENT');
+            setIsLoading(false);
+            return;
+          }
         }
       }
     } catch {
@@ -123,11 +129,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const hasSignedServerToken = (tok: string) => Boolean(tok && tok.includes('.'));
     const savedAdmin = getStoredAdminSession();
     if (savedAdmin) {
-      const normalizedAdmin: AdminUser = {
-        ...savedAdmin,
-        adminRole: resolveAdminTier(savedAdmin),
-        isActive: savedAdmin.isActive !== false
-      };
+      const normalizedAdmin = normalizeAdminUser(savedAdmin);
+      if (!normalizedAdmin) {
+        clearStoredAdminSession();
+        setIsLoading(false);
+        return;
+      }
       setAdminUser(normalizedAdmin);
       setRole('ADMIN');
       setIsLoading(false);
@@ -158,19 +165,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   body: JSON.stringify({
                     uid: fbUser.uid,
                     email: fbUser.email,
-                    displayName: fbUser.displayName || normalizedAdmin.displayName || 'Administrator CBT'
+                    displayName: toSafeText(fbUser.displayName, normalizedAdmin.displayName || 'Administrator CBT')
                   })
                 });
                 const gParsed = await parseSafeJsonResponse(gRes);
                 if (isMounted && gParsed.isJson && gRes.ok && gParsed.data?.token) {
-                  const refreshedGoogle: AdminUser = {
+                  const refreshedGoogle = normalizeAdminUser({
                     ...normalizedAdmin,
                     ...(gParsed.data.user || {}),
-                    adminRole: resolveAdminTier(gParsed.data.user || normalizedAdmin),
                     isActive: true
-                  };
-                  setAdminUser(refreshedGoogle);
-                  saveStoredAdminSession(refreshedGoogle, gParsed.data.token);
+                  });
+                  if (refreshedGoogle) {
+                    setAdminUser(refreshedGoogle);
+                    saveStoredAdminSession(refreshedGoogle, gParsed.data.token);
+                  }
                   return;
                 }
               }
@@ -179,14 +187,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setAdminUser(null);
               setRole(null);
             } else if (r.ok && data?.success && data.user) {
-              const refreshed: AdminUser = {
+              const refreshed = normalizeAdminUser({
                 ...normalizedAdmin,
                 ...data.user,
-                adminRole: resolveAdminTier(data.user),
                 isActive: data.user.isActive !== false
-              };
-              setAdminUser(refreshed);
-              saveStoredAdminSession(refreshed, token);
+              });
+              if (refreshed) {
+                setAdminUser(refreshed);
+                saveStoredAdminSession(refreshed, token);
+              }
             }
           } else {
             // Token missing or legacy non-HMAC value: check if server API is live
@@ -199,19 +208,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 body: JSON.stringify({
                   uid: fbUser.uid,
                   email: fbUser.email,
-                  displayName: fbUser.displayName || normalizedAdmin.displayName || 'Administrator CBT'
+                  displayName: toSafeText(fbUser.displayName, normalizedAdmin.displayName || 'Administrator CBT')
                 })
               });
               const gParsed = await parseSafeJsonResponse(gRes);
               if (isMounted && gParsed.isJson && gRes.ok && gParsed.data?.token) {
-                const refreshedGoogle: AdminUser = {
+                const refreshedGoogle = normalizeAdminUser({
                   ...normalizedAdmin,
                   ...(gParsed.data.user || {}),
-                  adminRole: resolveAdminTier(gParsed.data.user || normalizedAdmin),
                   isActive: true
-                };
-                setAdminUser(refreshedGoogle);
-                saveStoredAdminSession(refreshedGoogle, gParsed.data.token);
+                });
+                if (refreshedGoogle) {
+                  setAdminUser(refreshedGoogle);
+                  saveStoredAdminSession(refreshedGoogle, gParsed.data.token);
+                }
               }
               return;
             }
@@ -426,26 +436,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const parsed = await parseSafeJsonResponse(res);
       if (parsed.isJson && parsed.data) {
         const data = parsed.data;
-        if (res.ok && data?.success) {
-          const resolvedTier = resolveAdminTier({
-            username: data.user.username,
-            adminRole: data.user.adminRole
-          });
-          const adminProfile: AdminUser = {
-            uid: data.user.uid || data.user.username,
-            username: data.user.username,
-            displayName: data.user.displayName,
-            email: data.user.email,
-            role: 'ADMIN',
-            adminRole: resolvedTier,
+        if (res.ok && data?.success && data.user) {
+          const adminProfile = normalizeAdminUser({
+            ...data.user,
+            adminRole: resolveAdminTier({
+              username: data.user.username,
+              adminRole: data.user.adminRole
+            }),
             isActive: data.user.isActive !== false,
             isDefaultPassword: !!data.user.isDefaultPassword,
             createdAt: new Date().toISOString()
-          };
-          setAdminUser(adminProfile);
-          setRole('ADMIN');
-          saveStoredAdminSession(adminProfile, data.token);
-          return { success: true };
+          });
+          if (adminProfile) {
+            setAdminUser(adminProfile);
+            setRole('ADMIN');
+            saveStoredAdminSession(adminProfile, data.token);
+            return { success: true };
+          }
         } else if (
           (res.status === 400 || res.status === 401 || res.status === 403) &&
           (data?.success === false || (typeof data?.error === 'string' && !data?.rawError))
@@ -487,8 +494,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               error: 'Akun Admin Kedua sedang dinonaktifkan oleh Admin Utama. Hubungi Admin Utama untuk mengaktifkan kembali.'
             };
           }
-          const uname = data.username || lowerUsername;
-          const adminProfile: AdminUser = {
+          const uname = toSafeText(data.username, lowerUsername);
+          const adminProfile = normalizeAdminUser({
             uid: adminDoc.id,
             username: uname,
             displayName: data.displayName || 'Administrator CBT',
@@ -498,11 +505,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isActive: data.isActive !== false,
             isDefaultPassword: !!data.isDefaultPassword,
             createdAt: data.createdAt || new Date().toISOString()
-          };
-          setAdminUser(adminProfile);
-          setRole('ADMIN');
-          saveStoredAdminSession(adminProfile);
-          return { success: true };
+          });
+          if (adminProfile) {
+            setAdminUser(adminProfile);
+            setRole('ADMIN');
+            saveStoredAdminSession(adminProfile);
+            return { success: true };
+          }
         } else {
           return { success: false, error: 'Username atau Password salah. Periksa kembali data Anda.' };
         }
@@ -652,11 +661,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const studentProfile = {
-        id: matchedDoc.id,
-        nis: stdData.nis || cleanNis,
-        name: stdData.name || stdData.nama || 'Siswa',
-        classId: stdData.classId || stdData.kelasId || '',
-        className: stdData.className || stdData.kelas || 'Kelas 6'
+        id: toSafeText(matchedDoc.id, ''),
+        nis: toSafeText(stdData.nis, cleanNis),
+        name: toSafeText(stdData.name ?? stdData.nama, 'Siswa'),
+        classId: toSafeText(stdData.classId ?? stdData.kelasId, ''),
+        className: toSafeText(stdData.className ?? stdData.kelas, 'Kelas 6')
       };
 
       // After login, do NOT jump straight to a single exam; redirect student to "Pilih Mata Pelajaran Ujian"
@@ -821,18 +830,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const qList = exData.selectedQuestionIds || exData.questionIds || [];
       const selectedExam: SelectedStudentExam = {
         id: examId,
-        title: exData.title || exData.judul || 'Ujian CBT',
-        code: exData.code || exData.kode || '',
-        subjectId: exData.subjectId || '',
-        subjectName: resolvedSubjectName,
-        description: exData.description || exData.petunjuk || '',
+        title: toSafeText(exData.title ?? exData.judul, 'Ujian CBT'),
+        code: toSafeText(exData.code ?? exData.kode, ''),
+        subjectId: toSafeText(exData.subjectId, ''),
+        subjectName: toSafeText(resolvedSubjectName, 'Mata Pelajaran'),
+        description: toSafeText(exData.description ?? exData.petunjuk, ''),
         durationMinutes: Number(exData.durationMinutes) || 60,
         questionCount: qList.length > 0 ? qList.length : (Number(exData.questionCount) || 0),
-        selectedQuestionIds: qList,
+        selectedQuestionIds: Array.isArray(qList) ? qList : [],
         kkm: parseValidKkm(exData.kkm),
         publishResults: exData.publishResults !== false,
         maxAttempts,
-        status: exData.status,
+        status: toSafeText(exData.status, 'ONGOING'),
         shuffleQuestions: !!exData.shuffleQuestions,
         shuffleOptions: !!exData.shuffleOptions
       };

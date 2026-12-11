@@ -3,7 +3,7 @@ import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Attempt, Exam, Question, SchoolClass } from '../../types';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage, parseSafeJsonResponse, toSafeText } from '../../lib/adminAuth';
 import {
   CheckSquare,
   Search,
@@ -136,7 +136,7 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
 
       setEssayFeedbacks(initialFeedback);
     } catch (err: any) {
-      onShowToast('Gagal memuat butir soal: ' + err.message, 'error');
+      onShowToast('Gagal memuat butir soal: ' + extractErrorMessage(err, 'Gagal memuat butir soal.'), 'error');
     } finally {
       setIsSavingGrade(false);
     }
@@ -176,17 +176,21 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
           feedbacks: essayFeedbacks
         })
       });
-      const data = await res.json();
+      const parsed = await parseSafeJsonResponse<any>(res);
+      const data = parsed.data;
       setIsSavingGrade(false);
 
-      if (res.ok && data.success) {
+      if (parsed.ok && data?.success) {
         onShowToast(
-          `Koreksi berhasil disimpan! Total Nilai Akhir: ${data.finalGrade}`,
+          `Koreksi berhasil disimpan! Total Nilai Akhir: ${toSafeText(data.finalGrade, '0')}`,
           'success'
         );
         setActiveAttempt(null);
       } else {
-        onShowToast(extractErrorMessage(data?.error, 'Gagal menyimpan nilai'), 'error');
+        onShowToast(
+          parsed.errorMessage || extractErrorMessage(data?.error, 'Gagal menyimpan nilai'),
+          'error'
+        );
       }
     } catch (err: any) {
       setIsSavingGrade(false);
@@ -204,8 +208,8 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
   // Filter attempts
   const filteredAttempts = attempts.filter(att => {
     const matchSearch =
-      att.studentName?.toLowerCase().includes(search.toLowerCase()) ||
-      att.studentNis?.toLowerCase().includes(search.toLowerCase());
+      toSafeText(att.studentName, '').toLowerCase().includes(search.toLowerCase()) ||
+      toSafeText(att.studentNis, '').toLowerCase().includes(search.toLowerCase());
     const matchExam = selectedExamId === 'ALL' || att.examId === selectedExamId;
     const matchClass = selectedClassId === 'ALL' || att.classId === selectedClassId;
     const matchStatus =
@@ -273,7 +277,7 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
             <option value="ALL">Semua Ujian</option>
             {exams.map(ex => (
               <option key={ex.id} value={ex.id}>
-                {ex.title}
+                {toSafeText(ex.title, 'Ujian CBT')}
               </option>
             ))}
           </select>
@@ -290,7 +294,7 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
             <option value="ALL">Semua Kelas</option>
             {classes.map(c => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {toSafeText(c.name, 'Kelas')}
               </option>
             ))}
           </select>
@@ -366,18 +370,18 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
                         {(currentPage - 1) * pageSize + idx + 1}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{att.studentName}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">NIS: {att.studentNis}</div>
+                        <div className="font-bold text-slate-900">{toSafeText(att.studentName, 'Siswa')}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">NIS: {toSafeText(att.studentNis, '-')}</div>
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-700">
-                        {att.className}
+                        {toSafeText(att.className, '-')}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-slate-900">
-                          {linkedExam?.subjectName || att.subjectName || '-'}
+                          {toSafeText(linkedExam?.subjectName || att.subjectName, '-')}
                         </div>
                         <div className="text-[11px] text-slate-500 max-w-xs truncate">
-                          {linkedExam?.title || att.examTitle}
+                          {toSafeText(linkedExam?.title || att.examTitle, '-')}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 font-mono text-xs">
@@ -389,11 +393,11 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
                         {att.status === 'GRADED' ? (
                           <div>
                             <span className="font-bold text-slate-900">
-                              {att.totalScore ?? ((att.objectiveScore ?? 0) + (att.manualScore ?? 0))}
+                              {toSafeText(att.totalScore ?? ((att.objectiveScore ?? 0) + (att.manualScore ?? 0)), '0')}
                             </span>
-                            <span className="text-slate-400"> / {att.totalMaxWeight || 100}</span>
+                            <span className="text-slate-400"> / {toSafeText(att.totalMaxWeight || 100, '100')}</span>
                             <div className="text-[10px] text-slate-400">
-                              PG: {att.objectiveScore ?? 0} • U: {att.manualScore ?? 0}
+                              PG: {toSafeText(att.objectiveScore ?? 0, '0')} • U: {toSafeText(att.manualScore ?? 0, '0')}
                             </div>
                           </div>
                         ) : (
@@ -403,7 +407,7 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
                       <td className="py-3.5 px-4 text-center">
                         {att.status === 'GRADED' ? (
                           <span className="font-black text-blue-950 font-mono text-base">
-                            {att.finalGrade}
+                            {toSafeText(att.finalGrade, '0')}
                           </span>
                         ) : (
                           <span className="text-slate-400 text-xs italic">Menunggu</span>
@@ -510,9 +514,9 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
                 <span className="text-[10px] font-bold text-amber-300 uppercase tracking-widest block">
                   LEMBAR KOREKSI UJIAN SISWA
                 </span>
-                <h4 className="text-lg font-black">{activeAttempt.studentName} ({activeAttempt.studentNis})</h4>
+                <h4 className="text-lg font-black">{toSafeText(activeAttempt.studentName, 'Siswa')} ({toSafeText(activeAttempt.studentNis, '-')})</h4>
                 <p className="text-xs text-slate-400">
-                  {activeAttempt.className} • {activeAttempt.examTitle}
+                  {toSafeText(activeAttempt.className, '-')} • {toSafeText(activeAttempt.examTitle, '-')}
                 </p>
               </div>
               <button
@@ -575,7 +579,7 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
               ) : (
                 essayQuestions.map((q, idx) => {
                   const studentAnsObj = activeAttempt.answers?.[q.id];
-                  const studentAnswerText = studentAnsObj?.answer || '(Siswa tidak menjawab pertanyaan ini)';
+                  const studentAnswerText = toSafeText(studentAnsObj?.answer, '') || '(Siswa tidak menjawab pertanyaan ini)';
                   const currentScore = essayFeedbacks[q.id]?.score ?? 0;
                   const currentFeedback = essayFeedbacks[q.id]?.feedback || '';
 
@@ -589,17 +593,17 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
                           Soal Uraian #{idx + 1}
                         </span>
                         <span className="font-mono font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                          Bobot Maksimal: {q.weight} Poin
+                          Bobot Maksimal: {toSafeText(q.weight, '0')} Poin
                         </span>
                       </div>
 
                       <div className="text-sm font-semibold text-slate-900 whitespace-pre-line bg-white p-3 rounded-xl border border-slate-200">
-                        {q.questionText}
+                        {toSafeText(q.questionText, '-')}
                       </div>
 
-                      {q.correctAnswer && (
+                      {toSafeText(q.correctAnswer, '') && (
                         <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                          <strong>Pedoman Kunci / Rubrik:</strong> {q.correctAnswer}
+                          <strong>Pedoman Kunci / Rubrik:</strong> {toSafeText(q.correctAnswer, '')}
                         </div>
                       )}
 
