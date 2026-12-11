@@ -1,5 +1,6 @@
 import { db } from './firebase';
 import { doc, updateDoc } from 'firebase/firestore';
+import { extractErrorMessage } from './adminAuth';
 
 export interface PendingAnswerEntry {
   attemptId: string;
@@ -226,14 +227,14 @@ export async function syncPendingAnswersToServer(params: {
         return { ok: true, savedAt: data.savedAt, serverTime: data.serverTime };
       }
       if (data?.alreadySubmitted) {
-        return { ok: false, alreadySubmitted: true, error: data.error };
+        return { ok: false, alreadySubmitted: true, error: extractErrorMessage(data.error, 'Ujian sudah dikumpulkan.') };
       }
       if (data?.timeExpired) {
-        return { ok: false, timeExpired: true, error: data.error };
+        return { ok: false, timeExpired: true, error: extractErrorMessage(data.error, 'Waktu ujian telah habis.') };
       }
       return {
         ok: false,
-        error: data?.error || `Server error (${res.status})`
+        error: extractErrorMessage(data?.error, `Server error (${res.status})`)
       };
     }
   } catch {

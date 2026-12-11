@@ -3,7 +3,7 @@
  * Handles OAuth 2.0 access token caching, file validation, and upload to Google Drive
  */
 import { auth, googleAuthProvider, signInWithPopup, GoogleAuthProvider } from './firebase';
-import { getAdminAuthHeaders, getStoredAdminToken } from './adminAuth';
+import { getAdminAuthHeaders, getStoredAdminToken, extractErrorMessage } from './adminAuth';
 
 // In-memory cache for Google OAuth Access Token (never stored in localStorage)
 let cachedAccessToken: string | null = null;
@@ -221,7 +221,7 @@ export const uploadQuestionImage = async (
   }
 
   if (!response.ok || !parsed.data.success) {
-    throw new Error(parsed.data.error || `Gagal mengunggah gambar (HTTP ${response.status}).`);
+    throw new Error(extractErrorMessage(parsed.data?.error, `Gagal mengunggah gambar (HTTP ${response.status}).`));
   }
 
   if (!parsed.data.imageUrl) {
@@ -306,7 +306,7 @@ export const uploadQuestionImageToDrive = async (
 
   const data = parsed.data;
   if (!response.ok || !data.success) {
-    throw new Error(data.error || 'Gagal mengunggah berkas ke Google Drive.');
+    throw new Error(extractErrorMessage(data?.error, 'Gagal mengunggah berkas ke Google Drive.'));
   }
 
   return {

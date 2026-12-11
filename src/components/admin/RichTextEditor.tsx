@@ -28,6 +28,7 @@ import {
   Upload
 } from 'lucide-react';
 import { uploadQuestionImage } from '../../lib/drive';
+import { extractErrorMessage } from '../../lib/adminAuth';
 
 interface RichTextEditorProps {
   value: string;
@@ -212,7 +213,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       }
     } catch (err: any) {
       console.error('Image upload error:', err);
-      setUploadError(err?.message || 'Gagal mengunggah gambar soal. Silakan coba lagi.');
+      setUploadError(extractErrorMessage(err, 'Gagal mengunggah gambar soal. Silakan coba lagi.'));
     } finally {
       setIsUploading(false);
       setUploadProgress('');
@@ -707,7 +708,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         <div className="bg-rose-50 border-b border-rose-200 p-2.5 text-xs text-rose-800 flex items-start gap-2 animate-in fade-in">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           <div className="flex-1 space-y-1">
-            <p className="font-semibold">{uploadError}</p>
+            <p className="font-semibold">{extractErrorMessage(uploadError, 'Gagal mengunggah gambar.')}</p>
           </div>
           <button
             type="button"

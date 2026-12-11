@@ -22,10 +22,12 @@ import {
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 
 const __apiFilename = fileURLToPath(import.meta.url);
 const __apiDirname = path.dirname(__apiFilename);
+const nodeRequire = createRequire(import.meta.url);
 const isVercelEnv = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
 const BUNDLED_SERVER_DIR = fs.existsSync(path.resolve(process.cwd(), 'server'))
   ? path.resolve(process.cwd(), 'server')
@@ -70,9 +72,36 @@ function resolveWritableSubDir(subDir: string): string {
   return path.resolve(process.cwd(), 'server', subDir);
 }
 
-// Load Firebase config via fs so native Node.js TypeScript execution works without JSON import attributes
-const firebaseConfigPath = resolveBundledFilePath(['firebase-applet-config.json']);
-const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
+function loadFirebaseConfig(): Record<string, any> {
+  try {
+    const reqConfig = nodeRequire('../firebase-applet-config.json');
+    if (reqConfig && typeof reqConfig === 'object' && reqConfig.projectId) {
+      return reqConfig;
+    }
+  } catch {
+    // fallback to fs resolution below
+  }
+
+  try {
+    const firebaseConfigPath = resolveBundledFilePath(['firebase-applet-config.json']);
+    if (fs.existsSync(firebaseConfigPath)) {
+      return JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
+    }
+  } catch (err) {
+    console.warn('Unable to read firebase-applet-config.json from disk:', err);
+  }
+
+  return {
+    projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '',
+    appId: process.env.FIREBASE_APP_ID || '',
+    apiKey: process.env.FIREBASE_API_KEY || '',
+    authDomain: process.env.FIREBASE_AUTH_DOMAIN || '',
+    firestoreDatabaseId: process.env.FIREBASE_DATABASE_ID || process.env.VITE_FIREBASE_DATABASE_ID || ''
+  };
+}
+
+// Load Firebase config safely across local Node, tsx, and Vercel serverless bundles
+const firebaseConfig = loadFirebaseConfig();
 
 // Initialize Firebase for server handlers
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -2598,7 +2627,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const { username, password } = body;
 
       if (!username || !password) {
-        sendJson(res, 400, { error: 'Username dan password wajib diisi' });
+        sendJson(res, 400, { success: false, error: 'Username dan password wajib diisi' });
         return true;
       }
 
@@ -2651,19 +2680,20 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       const userData = matched?.record;
 
       if (!userData) {
-        sendJson(res, 401, { error: 'Username atau password salah' });
+        sendJson(res, 401, { success: false, error: 'Username atau password salah' });
         return true;
       }
 
       const inputHash = hashPassword(password);
 
       if (userData.passwordHash !== inputHash) {
-        sendJson(res, 401, { error: 'Username atau password salah' });
+        sendJson(res, 401, { success: false, error: 'Username atau password salah' });
         return true;
       }
 
       if (userData.isActive === false) {
         sendJson(res, 403, {
+          success: false,
           error: 'Akun Admin Kedua sedang dinonaktifkan oleh Admin Utama. Hubungi Admin Utama untuk mengaktifkan kembali.'
         });
         return true;

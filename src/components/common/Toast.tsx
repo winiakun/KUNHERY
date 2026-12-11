@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { extractErrorMessage } from '../../lib/adminAuth';
 
 export interface ToastMessage {
   id: string;
@@ -22,6 +23,8 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
         const isWarning = toast.type === 'warning';
+        const safeTitle = toast.title ? extractErrorMessage(toast.title, '') : '';
+        const safeMessage = extractErrorMessage(toast.message, 'Notifikasi sistem.');
 
         return (
           <div
@@ -43,8 +46,8 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
               {!isSuccess && !isError && !isWarning && <Info className="w-5 h-5 text-blue-400" />}
             </div>
             <div className="flex-1 text-sm">
-              {toast.title && <div className="font-semibold mb-0.5">{toast.title}</div>}
-              <div className="leading-relaxed opacity-95">{toast.message}</div>
+              {safeTitle && <div className="font-semibold mb-0.5">{safeTitle}</div>}
+              <div className="leading-relaxed opacity-95">{safeMessage}</div>
             </div>
             <button
               onClick={() => onDismiss(toast.id)}

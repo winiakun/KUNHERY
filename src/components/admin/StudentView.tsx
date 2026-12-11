@@ -18,6 +18,7 @@ import {
   hashPasswordClient,
   saveStoredAdminSession,
   getStoredAdminSession,
+  extractErrorMessage,
   type SafeJsonResult
 } from '../../lib/adminAuth';
 import { useAuth } from '../../context/AuthContext';
@@ -1061,13 +1062,13 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
     try {
       const result = await parseAndValidateStudentFile(file, classes, students);
       if (!result.success) {
-        setImportFileError(result.fileError || 'File gagal dibaca.');
+        setImportFileError(extractErrorMessage(result.fileError, 'File gagal dibaca.'));
         setParsedRows([]);
       } else {
         setParsedRows(result.rows);
       }
     } catch (err: any) {
-      setImportFileError(err?.message || 'Terjadi kesalahan saat membaca file.');
+      setImportFileError(extractErrorMessage(err, 'Terjadi kesalahan saat membaca file.'));
       setParsedRows([]);
     } finally {
       setIsParsingFile(false);
@@ -2141,7 +2142,7 @@ export const StudentView: React.FC<StudentViewProps> = ({ onShowToast }) => {
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold">File Tidak Dapat Diproses</p>
-                    <p className="mt-0.5">{importFileError}</p>
+                    <p className="mt-0.5">{extractErrorMessage(importFileError, 'File gagal dibaca.')}</p>
                   </div>
                 </div>
               )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { extractErrorMessage } from '../../lib/adminAuth';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -18,10 +19,10 @@ export class ErrorBoundary extends React.Component<
     };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
     return {
       hasError: true,
-      errorMessage: error?.message || 'Terjadi kesalahan pada antarmuka aplikasi.'
+      errorMessage: extractErrorMessage(error, 'Terjadi kesalahan pada antarmuka aplikasi.')
     };
   }
 

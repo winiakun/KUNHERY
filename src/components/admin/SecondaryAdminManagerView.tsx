@@ -4,7 +4,8 @@ import {
   adminFetch,
   isPrimaryAdmin,
   parseSafeJsonResponse,
-  hashPasswordClient
+  hashPasswordClient,
+  extractErrorMessage
 } from '../../lib/adminAuth';
 import { db } from '../../lib/firebase';
 import {
@@ -200,7 +201,10 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         if (parsed.ok && parsed.data.success && Array.isArray(parsed.data.accounts)) {
           setAccounts(parsed.data.accounts);
         } else {
-          onShowToast(parsed.data.error || 'Gagal memuat daftar akun Admin Kedua', 'error');
+          onShowToast(
+            extractErrorMessage(parsed.data.error || parsed.errorMessage, 'Gagal memuat daftar akun Admin Kedua'),
+            'error'
+          );
         }
         return;
       }
@@ -211,7 +215,10 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         return;
       }
 
-      onShowToast(parsed.errorMessage || 'Gagal memuat daftar akun Admin Kedua', 'error');
+      onShowToast(
+        extractErrorMessage(parsed.errorMessage, 'Gagal memuat daftar akun Admin Kedua'),
+        'error'
+      );
     } catch (err: any) {
       if (err instanceof TypeError) {
         try {
@@ -219,11 +226,11 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           setAccounts(fsAccounts);
           return;
         } catch (fsErr: any) {
-          onShowToast(fsErr?.message || 'Gagal menghubungi server', 'error');
+          onShowToast(extractErrorMessage(fsErr, 'Gagal menghubungi server'), 'error');
           return;
         }
       }
-      onShowToast(err?.message || 'Gagal menghubungi server', 'error');
+      onShowToast(extractErrorMessage(err, 'Gagal menghubungi server'), 'error');
     } finally {
       setLoading(false);
     }
@@ -307,7 +314,9 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
 
       if (parsed.isJson && parsed.data) {
         if (!parsed.ok || !parsed.data.success) {
-          setCreateError(parsed.data.error || 'Gagal membuat akun Admin Kedua.');
+          setCreateError(
+            extractErrorMessage(parsed.data.error || parsed.errorMessage, 'Gagal membuat akun Admin Kedua.')
+          );
           return;
         }
         setShowCreateModal(false);
@@ -325,8 +334,10 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
       }
 
       setCreateError(
-        parsed.errorMessage ||
+        extractErrorMessage(
+          parsed.errorMessage,
           'Server tidak mengembalikan respons JSON yang valid saat membuat akun.'
+        )
       );
     } catch (err: any) {
       if (err instanceof TypeError) {
@@ -342,11 +353,11 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           await loadAccounts();
           return;
         } catch (fsErr: any) {
-          setCreateError(fsErr?.message || 'Gagal menyimpan akun Admin Kedua.');
+          setCreateError(extractErrorMessage(fsErr, 'Gagal menyimpan akun Admin Kedua.'));
           return;
         }
       }
-      setCreateError(err?.message || 'Gagal menghubungi server.');
+      setCreateError(extractErrorMessage(err, 'Gagal menghubungi server.'));
     } finally {
       setIsCreating(false);
     }
@@ -430,7 +441,12 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
 
       if (parsed.isJson && parsed.data) {
         if (!parsed.ok || !parsed.data.success) {
-          setEditError(parsed.data.error || 'Gagal memperbarui username Admin Kedua.');
+          setEditError(
+            extractErrorMessage(
+              parsed.data.error || parsed.errorMessage,
+              'Gagal memperbarui username Admin Kedua.'
+            )
+          );
           return;
         }
         setEditingAccount(null);
@@ -447,7 +463,9 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         return;
       }
 
-      setEditError(parsed.errorMessage || 'Server tidak mengembalikan respons JSON yang valid.');
+      setEditError(
+        extractErrorMessage(parsed.errorMessage, 'Server tidak mengembalikan respons JSON yang valid.')
+      );
     } catch (err: any) {
       if (err instanceof TypeError) {
         try {
@@ -457,11 +475,11 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           await loadAccounts();
           return;
         } catch (fsErr: any) {
-          setEditError(fsErr?.message || 'Gagal memperbarui username Admin Kedua.');
+          setEditError(extractErrorMessage(fsErr, 'Gagal memperbarui username Admin Kedua.'));
           return;
         }
       }
-      setEditError(err?.message || 'Gagal menghubungi server.');
+      setEditError(extractErrorMessage(err, 'Gagal menghubungi server.'));
     } finally {
       setIsUpdatingUsername(false);
     }
@@ -520,7 +538,12 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
 
       if (parsed.isJson && parsed.data) {
         if (!parsed.ok || !parsed.data.success) {
-          setPasswordError(parsed.data.error || 'Gagal mengubah password Admin Kedua.');
+          setPasswordError(
+            extractErrorMessage(
+              parsed.data.error || parsed.errorMessage,
+              'Gagal mengubah password Admin Kedua.'
+            )
+          );
           return;
         }
         const targetName = passwordTarget.username;
@@ -539,7 +562,9 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         return;
       }
 
-      setPasswordError(parsed.errorMessage || 'Server tidak mengembalikan respons JSON yang valid.');
+      setPasswordError(
+        extractErrorMessage(parsed.errorMessage, 'Server tidak mengembalikan respons JSON yang valid.')
+      );
     } catch (err: any) {
       if (err instanceof TypeError) {
         try {
@@ -550,11 +575,11 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           await loadAccounts();
           return;
         } catch (fsErr: any) {
-          setPasswordError(fsErr?.message || 'Gagal mengubah password Admin Kedua.');
+          setPasswordError(extractErrorMessage(fsErr, 'Gagal mengubah password Admin Kedua.'));
           return;
         }
       }
-      setPasswordError(err?.message || 'Gagal menghubungi server.');
+      setPasswordError(extractErrorMessage(err, 'Gagal menghubungi server.'));
     } finally {
       setIsSavingPassword(false);
     }
@@ -595,7 +620,13 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
 
       if (parsed.isJson && parsed.data) {
         if (!parsed.ok || !parsed.data.success) {
-          onShowToast(parsed.data.error || 'Gagal mengubah status akun Admin Kedua.', 'error');
+          onShowToast(
+            extractErrorMessage(
+              parsed.data.error || parsed.errorMessage,
+              'Gagal mengubah status akun Admin Kedua.'
+            ),
+            'error'
+          );
           return;
         }
         onShowToast(
@@ -616,7 +647,10 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         return;
       }
 
-      onShowToast(parsed.errorMessage || 'Gagal mengubah status akun Admin Kedua.', 'error');
+      onShowToast(
+        extractErrorMessage(parsed.errorMessage, 'Gagal mengubah status akun Admin Kedua.'),
+        'error'
+      );
     } catch (err: any) {
       if (err instanceof TypeError) {
         try {
@@ -628,11 +662,14 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           await loadAccounts();
           return;
         } catch (fsErr: any) {
-          onShowToast(fsErr?.message || 'Gagal mengubah status akun Admin Kedua.', 'error');
+          onShowToast(
+            extractErrorMessage(fsErr, 'Gagal mengubah status akun Admin Kedua.'),
+            'error'
+          );
           return;
         }
       }
-      onShowToast(err?.message || 'Gagal menghubungi server.', 'error');
+      onShowToast(extractErrorMessage(err, 'Gagal menghubungi server.'), 'error');
     } finally {
       setTogglingUid(null);
     }
@@ -661,7 +698,13 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
 
       if (parsed.isJson && parsed.data) {
         if (!parsed.ok || !parsed.data.success) {
-          onShowToast(parsed.data.error || 'Gagal menghapus akun Admin Kedua.', 'error');
+          onShowToast(
+            extractErrorMessage(
+              parsed.data.error || parsed.errorMessage,
+              'Gagal menghapus akun Admin Kedua.'
+            ),
+            'error'
+          );
           return;
         }
         onShowToast(`Akun Admin Kedua @${deleteTarget.username} telah dihapus.`, 'success');
@@ -678,7 +721,10 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
         return;
       }
 
-      onShowToast(parsed.errorMessage || 'Gagal menghapus akun Admin Kedua.', 'error');
+      onShowToast(
+        extractErrorMessage(parsed.errorMessage, 'Gagal menghapus akun Admin Kedua.'),
+        'error'
+      );
     } catch (err: any) {
       if (err instanceof TypeError) {
         try {
@@ -688,11 +734,14 @@ export const SecondaryAdminManagerView: React.FC<SecondaryAdminManagerViewProps>
           await loadAccounts();
           return;
         } catch (fsErr: any) {
-          onShowToast(fsErr?.message || 'Gagal menghapus akun Admin Kedua.', 'error');
+          onShowToast(
+            extractErrorMessage(fsErr, 'Gagal menghapus akun Admin Kedua.'),
+            'error'
+          );
           return;
         }
       }
-      onShowToast(err?.message || 'Gagal menghubungi server.', 'error');
+      onShowToast(extractErrorMessage(err, 'Gagal menghubungi server.'), 'error');
     } finally {
       setIsDeleting(false);
     }

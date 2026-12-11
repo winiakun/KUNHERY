@@ -4,6 +4,7 @@ import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { downloadVerifiedExamResultPdf } from '../../lib/resultPdf';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
+import { extractErrorMessage } from '../../lib/adminAuth';
 import {
   CheckCircle2,
   Award,
@@ -141,7 +142,7 @@ export const StudentResultView: React.FC<StudentResultViewProps> = ({ completion
       });
       setPdfSuccessName(savedFilename);
     } catch (err: any) {
-      setPdfError(err?.message || 'Gagal membuat dokumen PDF hasil ujian.');
+      setPdfError(extractErrorMessage(err, 'Gagal membuat dokumen PDF hasil ujian.'));
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -343,7 +344,7 @@ export const StudentResultView: React.FC<StudentResultViewProps> = ({ completion
           {pdfError && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2.5 text-left">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{pdfError}</span>
+              <span>{extractErrorMessage(pdfError, 'Gagal membuat dokumen PDF.')}</span>
             </div>
           )}
           {pdfSuccessName && (

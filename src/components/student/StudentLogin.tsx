@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { extractErrorMessage } from '../../lib/adminAuth';
 import { GraduationCap, Lock, Eye, EyeOff, User, ArrowRight, ShieldCheck, BookOpen } from 'lucide-react';
 
 interface StudentLoginProps {
@@ -34,13 +35,13 @@ export const StudentLogin: React.FC<StudentLoginProps> = ({ onSwitchToAdmin }) =
     setIsLoading(true);
     try {
       const res = await loginStudent(cleanNis, cleanPassword);
-      if (!res.success) {
-        setError(res.error || 'NIS atau Password salah. Periksa kembali data Anda.');
+      if (!res?.success) {
+        setError(extractErrorMessage(res?.error, 'NIS atau Password salah. Periksa kembali data Anda.'));
       }
       // On success, AuthContext sets role='STUDENT', which automatically
       // redirects to "Konfirmasi Persiapan Ujian" in App.tsx
     } catch (err: any) {
-      setError('Gagal terhubung ke server. Silakan coba beberapa saat lagi.');
+      setError(extractErrorMessage(err, 'Gagal terhubung ke server. Silakan coba beberapa saat lagi.'));
     } finally {
       setIsLoading(false);
     }
@@ -88,7 +89,9 @@ export const StudentLogin: React.FC<StudentLoginProps> = ({ onSwitchToAdmin }) =
           {error && (
             <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3 animate-in fade-in">
               <span className="font-bold text-rose-600">!</span>
-              <p className="leading-relaxed font-medium">{error}</p>
+              <p className="leading-relaxed font-medium">
+                {extractErrorMessage(error, 'Terjadi kesalahan saat masuk.')}
+              </p>
             </div>
           )}
 

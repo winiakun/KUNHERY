@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Question, Subject, QuestionType } from '../../types';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
 import {
   Plus,
   Search,
@@ -681,7 +681,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           if (data !== null && typeof data === 'object') {
             apiHandledJson = true;
             if (!res.ok || data.success !== true) {
-              throw new Error(data.error || data.message || `Server menolak pembaruan soal (HTTP ${res.status})`);
+              throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak pembaruan soal (HTTP ${res.status})`));
             }
             firestoreSyncedOnServer = data.firestoreSynced === true;
             if (data.question) {
@@ -762,7 +762,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           if (data !== null && typeof data === 'object') {
             apiHandledJson = true;
             if (!res.ok || data.success !== true) {
-              throw new Error(data.error || data.message || `Server menolak penambahan soal (HTTP ${res.status})`);
+              throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak penambahan soal (HTTP ${res.status})`));
             }
             firestoreSyncedOnServer = data.firestoreSynced === true;
             if (data.question) {
@@ -889,9 +889,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           apiHandledJson = true;
           if (!res.ok || data.success !== true) {
             throw new Error(
-              data.error ||
-                data.message ||
+              extractErrorMessage(
+                data?.error || data?.message,
                 `Server menolak penghapusan soal (HTTP ${res.status})`
+              )
             );
           }
         } else {
@@ -1065,7 +1066,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
         if (data !== null && typeof data === 'object') {
           apiHandledJson = true;
           if (!res.ok || data.success !== true) {
-            throw new Error(data.error || data.message || `Server menolak duplikasi soal (HTTP ${res.status})`);
+            throw new Error(extractErrorMessage(data?.error || data?.message, `Server menolak duplikasi soal (HTTP ${res.status})`));
           }
           firestoreSyncedOnServer = data.firestoreSynced === true;
         }
@@ -1195,11 +1196,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
           setParsedImportRows([]);
         }
       } else {
-        onShowToast(data.error || 'Gagal memproses impor', 'error');
+        onShowToast(extractErrorMessage(data?.error, 'Gagal memproses impor'), 'error');
       }
     } catch (err: any) {
       setIsImporting(false);
-      onShowToast('Kesalahan jaringan: ' + err.message, 'error');
+      onShowToast('Kesalahan jaringan: ' + extractErrorMessage(err, 'Gagal menghubungi server'), 'error');
     }
   };
 
@@ -2804,8 +2805,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({ onShowToast 
                   </div>
                   {importErrors.map((err, i) => (
                     <div key={i}>
-                      {err.row > 0 ? `Baris ${err.row}: ` : ''}
-                      {err.reason}
+                      {typeof err === 'string'
+                        ? err
+                        : `${err?.row > 0 ? `Baris ${err.row}: ` : ''}${extractErrorMessage(err?.reason || err, 'Format baris tidak valid')}`}
                     </div>
                   ))}
                 </div>

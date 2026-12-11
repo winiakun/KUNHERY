@@ -202,6 +202,61 @@ export async function adminFetch(input: RequestInfo | URL, init?: RequestInit): 
   });
 }
 
+export function extractErrorMessage(
+  input: unknown,
+  fallback = 'Terjadi kesalahan pada sistem.'
+): string {
+  const visited = new Set<object>();
+
+  const walk = (val: unknown): string => {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'string') return val.trim();
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+
+    if (typeof val === 'object') {
+      if (visited.has(val)) return '';
+      visited.add(val);
+
+      if (val instanceof Error) {
+        const msg = walk(val.message);
+        if (msg) return msg;
+      }
+
+      const rec = val as Record<string, unknown>;
+
+      // Nested error payload (e.g. Vercel / Firebase { error: { code, message } })
+      if (rec.error !== undefined && rec.error !== val) {
+        const nested = walk(rec.error);
+        if (nested) return nested;
+      }
+
+      const msgCandidate =
+        walk(rec.message) ||
+        walk(rec.error_description) ||
+        walk(rec.detail) ||
+        walk(rec.reason) ||
+        walk(rec.statusText);
+
+      if (msgCandidate) {
+        const codeStr = typeof rec.code === 'string' || typeof rec.code === 'number' ? String(rec.code).trim() : '';
+        if (codeStr && !msgCandidate.includes(codeStr)) {
+          return `${msgCandidate} (${codeStr})`;
+        }
+        return msgCandidate;
+      }
+
+      if (typeof rec.code === 'string' || typeof rec.code === 'number') {
+        return `Kode kesalahan: ${String(rec.code)}`;
+      }
+    }
+
+    return '';
+  };
+
+  const resolved = walk(input);
+  return resolved || fallback;
+}
+
 export interface SafeJsonResult<T = any> {
   isJson: boolean;
   ok: boolean;
@@ -274,13 +329,25 @@ export async function parseSafeJsonResponse<T = any>(res: Response): Promise<Saf
 
   try {
     const parsed = JSON.parse(trimmed) as T;
+    let normalizedErrorMsg: string | undefined;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const rec = parsed as Record<string, any>;
+      if (rec.error !== undefined && rec.error !== null && typeof rec.error !== 'string') {
+        rec.rawError = rec.error;
+        rec.error = extractErrorMessage(rec.error, `Terjadi gangguan pada server (status ${res.status}).`);
+      }
+      if (!res.ok || rec.success === false) {
+        normalizedErrorMsg = extractErrorMessage(rec, `Permintaan gagal (status ${res.status}).`);
+      }
+    }
     return {
       isJson: true,
       ok: res.ok,
       status: res.status,
       data: parsed,
       isHtml: false,
-      isSpaFallback: false
+      isSpaFallback: false,
+      ...(normalizedErrorMsg ? { errorMessage: normalizedErrorMsg } : {})
     };
   } catch {
     return {

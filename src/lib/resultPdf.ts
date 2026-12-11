@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { doc, getDoc, getDocs, collection, query, where } from 'firebase/firestore';
 import { db } from './firebase';
 import { evaluateKkm, parseValidKkm } from './kkm';
+import { extractErrorMessage } from './adminAuth';
 
 export interface ExamResultPdfPayload {
   studentName: string;
@@ -498,10 +499,12 @@ export async function fetchVerifiedExamResultForPdf(
     const ct = res.headers.get('content-type') || '';
     if (ct.includes('application/json')) {
       const data = await res.json();
-      if (!res.ok || !data?.success || !data?.result) {
-        throw new Error(data?.error || 'Gagal memverifikasi data hasil ujian dari server.');
+      if (res.ok && data?.success && data?.result) {
+        return data.result as ExamResultPdfPayload;
       }
-      return data.result as ExamResultPdfPayload;
+      if ((res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) && data?.success === false) {
+        throw new Error(extractErrorMessage(data?.error, 'Gagal memverifikasi data hasil ujian dari server.'));
+      }
     }
   } catch (apiErr: any) {
     // If server returned an explicit security/validation error message, rethrow immediately

@@ -3,7 +3,7 @@ import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Attempt, Exam, Question, SchoolClass } from '../../types';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
 import {
   CheckSquare,
   Search,
@@ -186,11 +186,11 @@ export const GradingView: React.FC<GradingViewProps> = ({ onShowToast }) => {
         );
         setActiveAttempt(null);
       } else {
-        onShowToast(data.error || 'Gagal menyimpan nilai', 'error');
+        onShowToast(extractErrorMessage(data?.error, 'Gagal menyimpan nilai'), 'error');
       }
     } catch (err: any) {
       setIsSavingGrade(false);
-      onShowToast('Kesalahan koneksi: ' + err.message, 'error');
+      onShowToast('Kesalahan koneksi: ' + extractErrorMessage(err, 'Gagal menghubungi server'), 'error');
     }
   };
 

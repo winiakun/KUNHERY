@@ -4,6 +4,7 @@ import { db } from '../../lib/firebase';
 import { collection, doc, getDocs, getDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { gradeExamAttempt, QuestionData } from '../../lib/grading';
 import { parseValidKkm } from '../../lib/kkm';
+import { extractErrorMessage } from '../../lib/adminAuth';
 import {
   Clock,
   CheckCircle,
@@ -556,12 +557,19 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             serverAttemptUpdatedAt: data.attemptUpdatedAt || null
           });
           started = true;
-        } else if (contentType.includes('application/json') && !res.ok) {
+        } else if (
+          contentType.includes('application/json') &&
+          !res.ok &&
+          (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) &&
+          data?.success === false
+        ) {
           rejectedByServer = true;
           if (res.status === 403 && (data?.alreadyCompleted || isAutoResume)) {
             updateExistingAttemptId(null);
           }
-          setConfirmationError(data?.error || 'Tidak dapat memulai ujian karena validasi server menolak.');
+          setConfirmationError(
+            extractErrorMessage(data?.error || data?.message, 'Tidak dapat memulai ujian karena validasi server menolak.')
+          );
         }
       } catch {
         // In static production or offline, continue to direct Firestore

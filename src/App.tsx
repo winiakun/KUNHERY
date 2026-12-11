@@ -31,7 +31,7 @@ import { SettingsView } from './components/admin/SettingsView';
 import { AboutView } from './components/admin/AboutView';
 
 import { ShieldAlert } from 'lucide-react';
-import { canAccessAdminTab, parseAdminTabFromLocation } from './lib/adminAuth';
+import { canAccessAdminTab, parseAdminTabFromLocation, extractErrorMessage } from './lib/adminAuth';
 
 function MainApp() {
   const { role, adminUser, studentSession, isLoading } = useAuth();
@@ -108,9 +108,11 @@ function MainApp() {
   // Global Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const addToast = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'success', title?: string) => {
+  const addToast = (message: unknown, type: 'success' | 'error' | 'info' | 'warning' = 'success', title?: unknown) => {
     const id = Math.random().toString(36).substring(2, 9);
-    setToasts(prev => [...prev, { id, message, type, title }]);
+    const safeMessage = extractErrorMessage(message, 'Notifikasi sistem.');
+    const safeTitle = title ? extractErrorMessage(title, '') : undefined;
+    setToasts(prev => [...prev, { id, message: safeMessage, type, title: safeTitle || undefined }]);
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4500);

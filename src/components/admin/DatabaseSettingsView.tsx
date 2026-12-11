@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
 
 interface DatabaseSettingsViewProps {
   onShowToast: (message: string, type?: 'success' | 'error' | 'info' | 'warning', title?: string) => void;
@@ -145,7 +145,7 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Gagal membuat data uji coba.');
+        throw new Error(extractErrorMessage(data?.error, 'Gagal membuat data uji coba.'));
       }
 
       setSeededData(data.data);
@@ -155,7 +155,7 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
         'Injeksi Data Berhasil'
       );
     } catch (err: any) {
-      onShowToast(err.message || 'Terjadi kesalahan saat menyuntikkan data uji coba.', 'error');
+      onShowToast(extractErrorMessage(err, 'Terjadi kesalahan saat menyuntikkan data uji coba.'), 'error');
     } finally {
       setIsSeeding(false);
     }
@@ -178,7 +178,7 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Gagal mengosongkan database.');
+        throw new Error(extractErrorMessage(data?.error, 'Gagal mengosongkan database.'));
       }
 
       setSeededData(null);
@@ -199,7 +199,7 @@ export const DatabaseSettingsView: React.FC<DatabaseSettingsViewProps> = ({
         'Database Dikosongkan'
       );
     } catch (err: any) {
-      onShowToast(err.message || 'Terjadi kesalahan saat mengosongkan database.', 'error');
+      onShowToast(extractErrorMessage(err, 'Terjadi kesalahan saat mengosongkan database.'), 'error');
     } finally {
       setIsResetting(false);
     }

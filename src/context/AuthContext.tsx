@@ -23,7 +23,8 @@ import {
   clearStoredAdminSession,
   getAdminAuthHeaders,
   parseSafeJsonResponse,
-  hashPasswordClient
+  hashPasswordClient,
+  extractErrorMessage
 } from '../lib/adminAuth';
 
 export interface SelectedStudentExam {
@@ -340,9 +341,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const parsed = await parseSafeJsonResponse(apiRes);
         if (parsed.isJson && parsed.data) {
           if (!apiRes.ok) {
-            return { success: false, error: parsed.data?.error || 'Akun Google tidak memiliki akses administrator.' };
+            if (apiRes.status === 401 || apiRes.status === 403) {
+              return {
+                success: false,
+                error: extractErrorMessage(parsed.data?.error || parsed.errorMessage, 'Akun Google tidak memiliki akses administrator.')
+              };
+            }
+          } else if (parsed.data?.token) {
+            serverToken = parsed.data.token;
           }
-          if (parsed.data?.token) serverToken = parsed.data.token;
         }
       } catch {
         // Static deploy fallback
@@ -389,7 +396,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Google Sign-In Error:', err);
       return {
         success: false,
-        error: err?.message || 'Gagal masuk dengan akun Google. Silakan periksa koneksi Anda.'
+        error: extractErrorMessage(err, 'Gagal masuk dengan akun Google. Silakan periksa koneksi Anda.')
       };
     }
   };
@@ -439,12 +446,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setRole('ADMIN');
           saveStoredAdminSession(adminProfile, data.token);
           return { success: true };
-        } else if (res.status === 401 || res.status === 403 || data?.error) {
-          return { success: false, error: data?.error || 'Username atau password salah.' };
+        } else if (
+          (res.status === 400 || res.status === 401 || res.status === 403) &&
+          (data?.success === false || (typeof data?.error === 'string' && !data?.rawError))
+        ) {
+          return {
+            success: false,
+            error: extractErrorMessage(data?.error || parsed.errorMessage, 'Username atau password salah.')
+          };
         }
       }
     } catch {
-      // In static production, continue to direct Firestore SDK verification
+      // In static production or transient API failure, continue to direct Firestore SDK verification
     }
 
     // Direct Firestore SDK authentication fallback
@@ -553,7 +566,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Firestore Admin Login Error:', fsErr);
       return {
         success: false,
-        error: 'Gagal terhubung ke server. Silakan periksa koneksi internet Anda.'
+        error: extractErrorMessage(fsErr, 'Gagal terhubung ke server. Silakan periksa koneksi internet Anda.')
       };
     }
   };
@@ -719,11 +732,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           persistUpdatedSession(data.exam, data.existingAttemptId || null);
           return { success: true };
         }
-        // Server explicitly rejected (e.g., 403 inactive/unauthorized or 404): do NOT bypass!
-        return {
-          success: false,
-          error: data?.error || 'Ujian ini tidak dapat dipilih atau belum diaktifkan.'
-        };
+        // Only abort when our API explicitly rejects the exam selection (not 5xx Vercel gateway failures)
+        if ((res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) && data?.success === false) {
+          return {
+            success: false,
+            error: extractErrorMessage(data?.error || parsed.errorMessage, 'Ujian ini tidak dapat dipilih atau belum diaktifkan.')
+          };
+        }
       }
     } catch {
       // Static deploy or network unavailable -> continue to direct Firestore validation
@@ -899,21 +914,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const parsed = await parseSafeJsonResponse(res);
 
       if (parsed.isJson && parsed.data) {
-        if (!res.ok || !parsed.data.success) {
-          return { success: false, error: parsed.data.error || 'Gagal mengubah password' };
+        if (res.ok && parsed.data.success) {
+          const updated: AdminUser = { ...adminUser, isDefaultPassword: false };
+          setAdminUser(updated);
+          saveStoredAdminSession(updated, parsed.data.token || getStoredAdminToken() || undefined);
+          return { success: true };
         }
-        const updated: AdminUser = { ...adminUser, isDefaultPassword: false };
-        setAdminUser(updated);
-        saveStoredAdminSession(updated, parsed.data.token || getStoredAdminToken() || undefined);
-        return { success: true };
-      }
-
-      if (parsed.isSpaFallback) {
+        if ((res.status === 400 || res.status === 401 || res.status === 403) && parsed.data.success === false) {
+          return {
+            success: false,
+            error: extractErrorMessage(parsed.data.error || parsed.errorMessage, 'Gagal mengubah password')
+          };
+        }
+        shouldFallbackToFirestore = true;
+      } else if (parsed.isSpaFallback || res.status >= 500 || res.status === 404) {
         shouldFallbackToFirestore = true;
       } else {
         return {
           success: false,
-          error: parsed.errorMessage || 'Server mengembalikan respons tidak valid.'
+          error: extractErrorMessage(parsed.errorMessage, 'Server mengembalikan respons tidak valid.')
         };
       }
     } catch {
@@ -956,7 +975,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       saveStoredAdminSession(updated);
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Gagal memperbarui password ke basis data.' };
+      return {
+        success: false,
+        error: extractErrorMessage(err, 'Gagal memperbarui password ke basis data.')
+      };
     }
   };
 

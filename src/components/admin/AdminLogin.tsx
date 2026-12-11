@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { extractErrorMessage } from '../../lib/adminAuth';
 import {
   Lock,
   User,
@@ -32,11 +33,25 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSwitchToStudent }) => 
     }
 
     setIsLoading(true);
-    const res = await loginAdmin(cleanUser, cleanPass);
-    setIsLoading(false);
-
-    if (!res.success) {
-      setError(res.error || 'Login gagal. Periksa kembali username dan password.');
+    try {
+      const res = await loginAdmin(cleanUser, cleanPass);
+      if (!res?.success) {
+        setError(
+          extractErrorMessage(
+            res?.error,
+            'Login gagal. Periksa kembali username dan password.'
+          )
+        );
+      }
+    } catch (err) {
+      setError(
+        extractErrorMessage(
+          err,
+          'Terjadi gangguan saat menghubungi layanan autentikasi.'
+        )
+      );
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -75,7 +90,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSwitchToStudent }) => 
           {error && (
             <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <p className="leading-relaxed font-medium">{error}</p>
+              <p className="leading-relaxed font-medium">
+                {extractErrorMessage(error, 'Login gagal. Periksa kembali username dan password.')}
+              </p>
             </div>
           )}
 

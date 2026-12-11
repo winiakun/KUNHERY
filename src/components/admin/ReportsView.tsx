@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { Attempt, Exam, SchoolClass } from '../../types';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
-import { adminFetch } from '../../lib/adminAuth';
+import { adminFetch, extractErrorMessage } from '../../lib/adminAuth';
 import {
   BarChart3,
   Download,
@@ -211,7 +211,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ onShowToast }) => {
       const res = await adminFetch(url);
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        onShowToast(errData?.error || 'Gagal mengekspor laporan CSV.', 'error');
+        onShowToast(extractErrorMessage(errData?.error, 'Gagal mengekspor laporan CSV.'), 'error');
         return;
       }
       const blob = await res.blob();

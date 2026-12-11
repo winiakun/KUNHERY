@@ -22,6 +22,7 @@ import {
 import { ConfirmModal } from '../common/ConfirmModal';
 import { downloadVerifiedExamResultPdf } from '../../lib/resultPdf';
 import { evaluateKkm, parseValidKkm } from '../../lib/kkm';
+import { extractErrorMessage } from '../../lib/adminAuth';
 
 interface AttemptResultSummary {
   attemptId?: string;
@@ -436,7 +437,10 @@ export const StudentExamSelectionView: React.FC = () => {
       if (cancelled) return;
       if (!res.success) {
         setErrorMessage(
-          res.error || 'Akses langsung ke ujian tersebut ditolak karena ujian belum aktif atau tidak tersedia untuk kelas Anda.'
+          extractErrorMessage(
+            res.error,
+            'Akses langsung ke ujian tersebut ditolak karena ujian belum aktif atau tidak tersedia untuk kelas Anda.'
+          )
         );
         // Clean invalid query parameter so it doesn't loop
         const cleanUrl = window.location.pathname + window.location.hash;
@@ -764,7 +768,7 @@ export const StudentExamSelectionView: React.FC = () => {
         {errorMessage && (
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div className="flex-1 leading-relaxed">{errorMessage}</div>
+            <div className="flex-1 leading-relaxed">{extractErrorMessage(errorMessage, 'Terjadi kesalahan.')}</div>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessAdminTab, isPrimaryAdmin } from '../../lib/adminAuth';
+import { canAccessAdminTab, isPrimaryAdmin, extractErrorMessage } from '../../lib/adminAuth';
 import {
   LayoutDashboard,
   Users,
@@ -121,7 +121,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       setShowPasswordModal(false);
       onShowToast?.('Password akun Anda berhasil diperbarui.', 'success');
     } else {
-      setPasswordError(res.error || 'Gagal mengubah password.');
+      setPasswordError(extractErrorMessage(res.error, 'Gagal mengubah password.'));
     }
   };
 
@@ -257,7 +257,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <form onSubmit={handleSubmitOwnPassword} className="p-6 space-y-4">
               {passwordError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-                  {passwordError}
+                  {extractErrorMessage(passwordError, 'Gagal mengubah password.')}
                 </div>
               )}
 
