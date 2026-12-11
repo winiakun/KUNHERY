@@ -97,9 +97,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     // 1. Restore Student Session from storage
-    const savedStudentSession = sessionStorage.getItem('cbt_student_session') || localStorage.getItem('cbt_student_session');
-    if (savedStudentSession) {
-      try {
+    try {
+      const savedStudentSession =
+        sessionStorage.getItem('cbt_student_session') || localStorage.getItem('cbt_student_session');
+      if (savedStudentSession) {
         const parsed = JSON.parse(savedStudentSession);
         if (parsed?.student?.nis) {
           setStudentSession(parsed);
@@ -107,9 +108,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setIsLoading(false);
           return;
         }
-      } catch {
+      }
+    } catch {
+      try {
         sessionStorage.removeItem('cbt_student_session');
         localStorage.removeItem('cbt_student_session');
+      } catch {
+        // ignore restricted storage errors
       }
     }
 
@@ -226,56 +231,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // 3. Listen to Firebase Auth state for Google Admin
-    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!isMounted) return;
+    // 3. Listen to Firebase Auth state for Google Admin (with safety timeout so UI never hangs)
+    const authFallbackTimer = window.setTimeout(() => {
+      if (isMounted) {
+        setIsLoading(false);
+      }
+    }, 3500);
 
-      if (firebaseUser && firebaseUser.email) {
-        let serverToken = getStoredAdminToken() || '';
-        if (!serverToken || !serverToken.includes('.')) {
-          serverToken = '';
-          try {
-            const apiRes = await fetch('/api/auth/google-admin', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({
-                uid: firebaseUser.uid,
-                email: firebaseUser.email,
-                displayName: firebaseUser.displayName || 'Administrator CBT'
-              })
-            });
-            const parsed = await parseSafeJsonResponse(apiRes);
-            if (parsed.isJson && parsed.ok && parsed.data?.token) {
-              serverToken = parsed.data.token;
+    let unsubscribeAuth: () => void = () => {};
+    try {
+      unsubscribeAuth = onAuthStateChanged(
+        auth,
+        async (firebaseUser) => {
+          window.clearTimeout(authFallbackTimer);
+          if (!isMounted) return;
+
+          if (firebaseUser && firebaseUser.email) {
+            let serverToken = getStoredAdminToken() || '';
+            if (!serverToken || !serverToken.includes('.')) {
+              serverToken = '';
+              try {
+                const apiRes = await fetch('/api/auth/google-admin', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                  body: JSON.stringify({
+                    uid: firebaseUser.uid,
+                    email: firebaseUser.email,
+                    displayName: firebaseUser.displayName || 'Administrator CBT'
+                  })
+                });
+                const parsed = await parseSafeJsonResponse(apiRes);
+                if (parsed.isJson && parsed.ok && parsed.data?.token) {
+                  serverToken = parsed.data.token;
+                }
+              } catch {
+                // Static deploy fallback
+              }
             }
-          } catch {
-            // Static deploy fallback
+            if (!isMounted) return;
+            const adminProfile: AdminUser = {
+              uid: firebaseUser.uid,
+              username: firebaseUser.email.split('@')[0] || firebaseUser.uid,
+              displayName: firebaseUser.displayName || 'Administrator CBT',
+              email: firebaseUser.email,
+              role: 'ADMIN',
+              adminRole: 'ADMIN_UTAMA',
+              isActive: true,
+              isDefaultPassword: false,
+              createdAt: new Date().toISOString()
+            };
+            setAdminUser(adminProfile);
+            setRole('ADMIN');
+            saveStoredAdminSession(adminProfile, serverToken || undefined);
+            setIsLoading(false);
+            return;
+          }
+
+          setIsLoading(false);
+        },
+        (err) => {
+          window.clearTimeout(authFallbackTimer);
+          console.warn('Firebase Auth state notice:', err);
+          if (isMounted) {
+            setIsLoading(false);
           }
         }
-        if (!isMounted) return;
-        const adminProfile: AdminUser = {
-          uid: firebaseUser.uid,
-          username: firebaseUser.email.split('@')[0] || firebaseUser.uid,
-          displayName: firebaseUser.displayName || 'Administrator CBT',
-          email: firebaseUser.email,
-          role: 'ADMIN',
-          adminRole: 'ADMIN_UTAMA',
-          isActive: true,
-          isDefaultPassword: false,
-          createdAt: new Date().toISOString()
-        };
-        setAdminUser(adminProfile);
-        setRole('ADMIN');
-        saveStoredAdminSession(adminProfile, serverToken || undefined);
-        setIsLoading(false);
-        return;
-      }
-
+      );
+    } catch (err) {
+      window.clearTimeout(authFallbackTimer);
+      console.warn('Firebase Auth listener init notice:', err);
       setIsLoading(false);
-    });
+    }
 
     return () => {
       isMounted = false;
+      window.clearTimeout(authFallbackTimer);
       unsubscribeAuth();
     };
   }, []);
@@ -724,8 +754,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // Check existing attempts for this student & exam
+      // Check existing attempts for this student & exam (pick newest IN_PROGRESS deterministically)
       let existingAttemptId: string | null = null;
+      let existingAttemptUpdatedMs = -1;
       let completedCount = 0;
       try {
         const attSnap = await getDocs(
@@ -737,8 +768,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
         attSnap.forEach(d => {
           const att = d.data();
-          if (att.status === 'IN_PROGRESS' && !existingAttemptId) {
-            existingAttemptId = d.id;
+          if (att.status === 'IN_PROGRESS') {
+            const attMs = new Date(att.updatedAt || att.lastActivityAt || att.startTime || 0).getTime();
+            if (!existingAttemptId || attMs > existingAttemptUpdatedMs) {
+              existingAttemptId = d.id;
+              existingAttemptUpdatedMs = attMs;
+            }
           } else if (att.status === 'SUBMITTED' || att.status === 'GRADED' || att.status === 'COMPLETED') {
             completedCount += 1;
           }

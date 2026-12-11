@@ -118,6 +118,7 @@ export const StudentExamSelectionView: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const autoFinalizedIdsRef = useRef<Set<string>>(new Set());
+  const autoFinalizeCooldownRef = useRef<Map<string, number>>(new Map());
 
   const loadApiExamsAndAttempts = useCallback(async () => {
     if (!student?.id) return;
@@ -295,23 +296,32 @@ export const StudentExamSelectionView: React.FC = () => {
           }
           if (att.status === 'IN_PROGRESS') {
             map[exId].inProgress = true;
-            const answeredCount =
-              typeof att.answeredCount === 'number'
+            const hasAnswersMap = att.answers && typeof att.answers === 'object';
+            const answeredCount = hasAnswersMap
+              ? Object.values(att.answers).filter(
+                  (a: any) => a && typeof a.answer === 'string' && a.answer.trim().length > 0
+                ).length
+              : typeof att.answeredCount === 'number'
                 ? att.answeredCount
-                : Object.values(att.answers || {}).filter(
-                    (a: any) => a && typeof a.answer === 'string' && a.answer.trim().length > 0
-                  ).length;
-            map[exId].inProgressAttempt = {
-              attemptId: d.id,
-              startTime: att.startTime || null,
-              deadlineTime: att.deadlineTime || null,
-              answeredCount,
-              totalQuestions: att.totalQuestions || att.questionCount || 0,
-              currentQuestionNumber: att.currentQuestionNumber || 1,
-              connectionStatus: att.connectionStatus || 'ONLINE',
-              lastActivityAt: att.lastActivityAt || att.updatedAt || null,
-              lastHeartbeatAt: att.lastHeartbeatAt || att.updatedAt || null
-            };
+                : 0;
+            const prevInProg = map[exId].inProgressAttempt;
+            const prevTs = prevInProg
+              ? new Date(prevInProg.lastActivityAt || prevInProg.lastHeartbeatAt || prevInProg.startTime || 0).getTime()
+              : -1;
+            const currTs = new Date(att.updatedAt || att.lastActivityAt || att.startTime || 0).getTime();
+            if (!prevInProg || currTs >= prevTs) {
+              map[exId].inProgressAttempt = {
+                attemptId: d.id,
+                startTime: att.startTime || null,
+                deadlineTime: att.deadlineTime || null,
+                answeredCount,
+                totalQuestions: att.totalQuestions || att.questionCount || 0,
+                currentQuestionNumber: att.currentQuestionNumber || 1,
+                connectionStatus: att.connectionStatus || 'ONLINE',
+                lastActivityAt: att.lastActivityAt || att.updatedAt || null,
+                lastHeartbeatAt: att.lastHeartbeatAt || att.updatedAt || null
+              };
+            }
           } else if (
             att.status === 'SUBMITTED' ||
             att.status === 'GRADED' ||
@@ -446,12 +456,15 @@ export const StudentExamSelectionView: React.FC = () => {
   // Auto-finalize any IN_PROGRESS attempt whose server deadline has expired while offline/logged out
   useEffect(() => {
     if (!student?.id) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     Object.values(attemptsByExam).forEach(tracker => {
       const inProg = tracker.inProgressAttempt;
       if (!tracker.inProgress || !inProg?.attemptId || !inProg?.deadlineTime) return;
       const deadlineMs = new Date(inProg.deadlineTime).getTime();
       if (isNaN(deadlineMs) || serverNowMs < deadlineMs) return;
       if (autoFinalizedIdsRef.current.has(inProg.attemptId)) return;
+      const retryAt = autoFinalizeCooldownRef.current.get(inProg.attemptId) || 0;
+      if (Date.now() < retryAt) return;
       autoFinalizedIdsRef.current.add(inProg.attemptId);
 
       fetch('/api/student/submit-exam', {
@@ -463,10 +476,14 @@ export const StudentExamSelectionView: React.FC = () => {
           isAutoExpire: true
         })
       })
-        .then(() => loadApiExamsAndAttempts())
+        .then(res => {
+          if (!res.ok) throw new Error('Auto-finalize failed');
+          return loadApiExamsAndAttempts();
+        })
         .catch(() => {
-          // Allow retry on next sync if offline
+          // Back off 15 seconds before retrying if offline or server temporarily unreachable
           autoFinalizedIdsRef.current.delete(inProg.attemptId);
+          autoFinalizeCooldownRef.current.set(inProg.attemptId, Date.now() + 15000);
         });
     });
   }, [attemptsByExam, serverNowMs, student?.id, loadApiExamsAndAttempts]);

@@ -124,16 +124,40 @@ export function cacheLastQuestionIndex(
   studentId: string,
   examId: string,
   attemptId: string,
-  index: number
+  index: number,
+  timestampMs?: number
 ): void {
   if (!studentId || !examId || !attemptId) return;
   try {
+    const safeTs = typeof timestampMs === 'number' && Number.isFinite(timestampMs) ? timestampMs : Date.now();
     localStorage.setItem(
       questionIndexKey(studentId, examId, attemptId),
-      JSON.stringify({ index, updatedAt: Date.now() })
+      JSON.stringify({ index, updatedAt: safeTs })
     );
   } catch {
     // ignore
+  }
+}
+
+export function getCachedLastQuestionState(
+  studentId: string,
+  examId: string,
+  attemptId: string
+): { index: number; updatedAt: number } | null {
+  if (!studentId || !examId || !attemptId) return null;
+  try {
+    const raw = localStorage.getItem(questionIndexKey(studentId, examId, attemptId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.index === 'number' && parsed.index >= 0) {
+      return {
+        index: parsed.index,
+        updatedAt: typeof parsed?.updatedAt === 'number' ? parsed.updatedAt : 0
+      };
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -142,15 +166,8 @@ export function getCachedLastQuestionIndex(
   examId: string,
   attemptId: string
 ): number | null {
-  if (!studentId || !examId || !attemptId) return null;
-  try {
-    const raw = localStorage.getItem(questionIndexKey(studentId, examId, attemptId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return typeof parsed?.index === 'number' && parsed.index >= 0 ? parsed.index : null;
-  } catch {
-    return null;
-  }
+  const state = getCachedLastQuestionState(studentId, examId, attemptId);
+  return state ? state.index : null;
 }
 
 export interface SyncBatchResult {
@@ -160,6 +177,7 @@ export interface SyncBatchResult {
   timeExpired?: boolean;
   error?: string;
   savedAt?: string;
+  serverTime?: string;
 }
 
 export async function syncPendingAnswersToServer(params: {
@@ -205,7 +223,7 @@ export async function syncPendingAnswersToServer(params: {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
         removeSyncedPendingAnswers(studentId, examId, attemptId, items);
-        return { ok: true, savedAt: data.savedAt };
+        return { ok: true, savedAt: data.savedAt, serverTime: data.serverTime };
       }
       if (data?.alreadySubmitted) {
         return { ok: false, alreadySubmitted: true, error: data.error };

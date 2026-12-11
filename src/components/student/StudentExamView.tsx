@@ -35,7 +35,7 @@ import {
   PendingAnswerEntry,
   cacheLastQuestionIndex,
   clearPendingAnswerQueue,
-  getCachedLastQuestionIndex,
+  getCachedLastQuestionState,
   loadPendingAnswerQueue,
   sendUnloadAnswerBeacon,
   syncPendingAnswersToServer,
@@ -98,6 +98,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
   const [isResumingSession, setIsResumingSession] = useState<boolean>(() => !!studentSession?.existingAttemptId);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [agreementWarning, setAgreementWarning] = useState<string | null>(null);
   const [isExamStillActive, setIsExamStillActive] = useState<boolean>(true);
 
@@ -105,7 +106,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
   const [attemptId, setAttemptId] = useState<string>('');
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, { answer: string; isFlagged: boolean }>>({});
+  const [answers, setAnswers] = useState<Record<string, { answer: string; isFlagged: boolean; updatedAt?: string }>>({});
 
   // Timer
   const [deadlineTime, setDeadlineTime] = useState<number | null>(null);
@@ -129,10 +130,14 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
 
   // Per-question debounce timers for text autosave
   const textDebounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const answersRef = useRef<Record<string, { answer: string; isFlagged: boolean }>>({});
+  const answersRef = useRef<Record<string, { answer: string; isFlagged: boolean; updatedAt?: string }>>({});
   const syncLockRef = useRef<boolean>(false);
   const reSyncNeededRef = useRef<boolean>(false);
-  const autoResumeTriggeredRef = useRef<boolean>(false);
+  const autoResumeKeyRef = useRef<string | null>(null);
+  const serverClockOffsetMsRef = useRef<number>(0);
+
+  const getServerSyncedNowMs = useCallback(() => Date.now() + serverClockOffsetMsRef.current, []);
+  const getServerSyncedIso = useCallback(() => new Date(Date.now() + serverClockOffsetMsRef.current).toISOString(), []);
 
   // Monitoring state & deduplication refs
   const isSubmittingRef = useRef<boolean>(false);
@@ -295,6 +300,13 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         const remaining = loadPendingAnswerQueue(studentId, examId, resolvedAttemptId);
         setPendingSyncCount(remaining.length);
 
+        if (res.serverTime) {
+          const parsedServerMs = new Date(res.serverTime).getTime();
+          if (!isNaN(parsedServerMs)) {
+            serverClockOffsetMsRef.current = parsedServerMs - Date.now();
+          }
+        }
+
         if (res.ok) {
           setIsOnline(true);
           if (remaining.length === 0) {
@@ -309,6 +321,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         } else if (res.timeExpired) {
           setSyncState('retrying');
           setSecondsRemaining(0);
+          setDeadlineTime(Date.now() - 1000);
         } else if (res.offline) {
           setIsOnline(false);
           setSyncState('offline');
@@ -401,16 +414,18 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         authoritativeDeadlineMs: number;
         serverAnswersRaw: Record<string, any>;
         serverQuestionNumber?: number;
+        serverAttemptUpdatedAt?: string | null;
       }) => {
         const {
           resolvedAttemptId,
           qList,
           authoritativeDeadlineMs,
           serverAnswersRaw,
-          serverQuestionNumber
+          serverQuestionNumber,
+          serverAttemptUpdatedAt
         } = params;
 
-        const restoredAnswers: Record<string, { answer: string; isFlagged: boolean }> = {};
+        const restoredAnswers: Record<string, { answer: string; isFlagged: boolean; updatedAt?: string }> = {};
         const serverTimestamps: Record<string, number> = {};
 
         if (serverAnswersRaw && typeof serverAnswersRaw === 'object') {
@@ -418,7 +433,8 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             const entry = serverAnswersRaw[qId];
             restoredAnswers[qId] = {
               answer: entry?.answer || '',
-              isFlagged: !!entry?.isFlagged
+              isFlagged: !!entry?.isFlagged,
+              updatedAt: entry?.updatedAt || undefined
             };
             const ts = entry?.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
             if (!isNaN(ts)) serverTimestamps[qId] = ts;
@@ -433,21 +449,38 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           if (clientTs >= serverTs || !(item.questionId in restoredAnswers)) {
             restoredAnswers[item.questionId] = {
               answer: item.answer,
-              isFlagged: item.isFlagged
+              isFlagged: item.isFlagged,
+              updatedAt: item.clientUpdatedAt
             };
           }
         });
 
-        // Restore last opened question position safely
-        const cachedIdx = getCachedLastQuestionIndex(studentId, examId, resolvedAttemptId);
+        // Restore last opened question position safely:
+        // Use local cached position if strictly newer than database update (e.g. sudden crash/offline nav),
+        // otherwise use authoritative database currentQuestionNumber.
+        const cachedState = getCachedLastQuestionState(studentId, examId, resolvedAttemptId);
+        const serverUpdatedMs = serverAttemptUpdatedAt ? new Date(serverAttemptUpdatedAt).getTime() : 0;
+        const maxIdx = Math.max(0, qList.length - 1);
         let restoredIndex = 0;
-        if (typeof serverQuestionNumber === 'number' && serverQuestionNumber >= 1) {
-          restoredIndex = Math.min(Math.max(0, qList.length - 1), serverQuestionNumber - 1);
-        } else if (cachedIdx !== null) {
-          restoredIndex = Math.min(Math.max(0, qList.length - 1), cachedIdx);
+
+        if (
+          cachedState &&
+          cachedState.updatedAt > 0 &&
+          (!serverUpdatedMs || cachedState.updatedAt > serverUpdatedMs)
+        ) {
+          restoredIndex = Math.min(maxIdx, cachedState.index);
+        } else if (typeof serverQuestionNumber === 'number' && serverQuestionNumber >= 1) {
+          restoredIndex = Math.min(maxIdx, serverQuestionNumber - 1);
+        } else if (cachedState) {
+          restoredIndex = Math.min(maxIdx, cachedState.index);
         }
 
+        const restoredAnsweredCount = qList.filter(
+          q => restoredAnswers[q.id]?.answer && restoredAnswers[q.id].answer.trim().length > 0
+        ).length;
+
         answersRef.current = restoredAnswers;
+        answeredCountRef.current = restoredAnsweredCount;
         setAttemptId(resolvedAttemptId);
         setQuestions(qList);
         setCurrentIndex(restoredIndex);
@@ -455,6 +488,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         setDeadlineTime(authoritativeDeadlineMs);
         setSecondsRemaining(Math.max(0, Math.floor((authoritativeDeadlineMs - Date.now()) / 1000)));
         setAnswers(restoredAnswers);
+        setSubmitError(null);
         setPendingSyncCount(queued.length);
         setSyncState(
           typeof navigator !== 'undefined' && !navigator.onLine
@@ -508,6 +542,9 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           const deadline = new Date(data.deadlineTime).getTime();
           const serverNow = new Date(data.serverTime).getTime();
           const clientDiff = Date.now() - serverNow;
+          if (!isNaN(serverNow)) {
+            serverClockOffsetMsRef.current = serverNow - Date.now();
+          }
           const authoritativeDeadline = deadline + clientDiff;
 
           applyRestoredSession({
@@ -515,11 +552,15 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             qList: data.questions || [],
             authoritativeDeadlineMs: authoritativeDeadline,
             serverAnswersRaw: data.answers || {},
-            serverQuestionNumber: data.currentQuestionNumber
+            serverQuestionNumber: data.currentQuestionNumber,
+            serverAttemptUpdatedAt: data.attemptUpdatedAt || null
           });
           started = true;
         } else if (contentType.includes('application/json') && !res.ok) {
           rejectedByServer = true;
+          if (res.status === 403 && (data?.alreadyCompleted || isAutoResume)) {
+            updateExistingAttemptId(null);
+          }
           setConfirmationError(data?.error || 'Tidak dapat memulai ujian karena validasi server menolak.');
         }
       } catch {
@@ -555,6 +596,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           }
 
           let existingAttemptDoc: { id: string; data: any } | null = null;
+          let existingAttemptUpdatedMs = -1;
           let completedAttemptsCount = 0;
           const attSnap = await getDocs(
             query(
@@ -565,8 +607,12 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
           );
           attSnap.forEach(d => {
             const att = d.data();
-            if (att.status === 'IN_PROGRESS' && !existingAttemptDoc) {
-              existingAttemptDoc = { id: d.id, data: att };
+            if (att.status === 'IN_PROGRESS') {
+              const attMs = new Date(att.updatedAt || att.lastActivityAt || att.startTime || 0).getTime();
+              if (!existingAttemptDoc || attMs > existingAttemptUpdatedMs) {
+                existingAttemptDoc = { id: d.id, data: att };
+                existingAttemptUpdatedMs = attMs;
+              }
             } else if (att.status === 'SUBMITTED' || att.status === 'GRADED' || att.status === 'COMPLETED') {
               completedAttemptsCount += 1;
             }
@@ -645,7 +691,8 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
               qList,
               authoritativeDeadlineMs: restoredDeadline,
               serverAnswersRaw: exAtt.data.answers || {},
-              serverQuestionNumber: exAtt.data.currentQuestionNumber
+              serverQuestionNumber: exAtt.data.currentQuestionNumber,
+              serverAttemptUpdatedAt: exAtt.data.lastActivityAt || exAtt.data.updatedAt || exAtt.data.startTime || null
             });
           } else {
             const durationMinutes = Number(examData.durationMinutes) || studentSession.exam.durationMinutes || 45;
@@ -718,23 +765,21 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
   );
 
   // Automatic Resume when existingAttemptId is present (from LANJUTKAN UJIAN or F5 reload mid-exam)
+  // Keyed strictly by examId:existingAttemptId so live exam onSnapshot updates never trigger duplicate resume calls
   useEffect(() => {
-    if (
-      examState === 'CONFIRMATION' &&
-      studentSession?.exam?.id &&
-      studentSession?.existingAttemptId &&
-      !autoResumeTriggeredRef.current
-    ) {
-      autoResumeTriggeredRef.current = true;
+    const eId = studentSession?.exam?.id;
+    const existingId = studentSession?.existingAttemptId;
+    if (!eId || !existingId) {
+      autoResumeKeyRef.current = null;
+      return;
+    }
+    const targetKey = `${eId}:${existingId}`;
+    if (examState === 'CONFIRMATION' && autoResumeKeyRef.current !== targetKey) {
+      autoResumeKeyRef.current = targetKey;
       setIsResumingSession(true);
       executeStartOrResumeExam({ isAutoResume: true });
     }
   }, [examState, studentSession?.exam?.id, studentSession?.existingAttemptId, executeStartOrResumeExam]);
-
-  // Reset autoResume flag when selected exam changes
-  useEffect(() => {
-    autoResumeTriggeredRef.current = false;
-  }, [studentSession?.exam?.id]);
 
   // 2. Countdown Timer (server-authoritative deadline)
   useEffect(() => {
@@ -776,7 +821,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
 
   // 3. Auto Save Queue & Sync Helpers
   const enqueueAnswerUpdate = useCallback(
-    (qId: string, answerVal: string, flaggedVal: boolean, syncImmediately: boolean) => {
+    (qId: string, answerVal: string, flaggedVal: boolean, syncImmediately: boolean, updatedAtIso?: string) => {
       const studentId = studentSession?.student?.id;
       const examId = studentSession?.exam?.id;
       if (!attemptId || !studentId || !examId) return;
@@ -788,7 +833,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         questionId: qId,
         answer: answerVal,
         isFlagged: flaggedVal,
-        clientUpdatedAt: new Date().toISOString()
+        clientUpdatedAt: updatedAtIso || getServerSyncedIso()
       };
 
       const nextQueue = upsertPendingAnswer(entry);
@@ -806,7 +851,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         setSyncState('saving');
       }
     },
-    [attemptId, studentSession?.student?.id, studentSession?.exam?.id, flushPendingAnswerQueue]
+    [attemptId, studentSession?.student?.id, studentSession?.exam?.id, flushPendingAnswerQueue, getServerSyncedIso]
   );
 
   // Flush any pending per-question text debounce timers synchronously into localStorage queue
@@ -830,7 +875,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             questionId: qId,
             answer: val?.answer || '',
             isFlagged: !!val?.isFlagged,
-            clientUpdatedAt: new Date().toISOString()
+            clientUpdatedAt: val?.updatedAt || getServerSyncedIso()
           });
         }
       }
@@ -843,24 +888,26 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         flushPendingAnswerQueue(attemptId);
       }
     }
-  }, [attemptId, studentSession?.student?.id, studentSession?.exam?.id, flushPendingAnswerQueue]);
+  }, [attemptId, studentSession?.student?.id, studentSession?.exam?.id, flushPendingAnswerQueue, getServerSyncedIso]);
 
   // Handle Option selection (Multiple choice or True/False)
   const handleSelectOption = (key: string) => {
     const currentQ = questions[currentIndex];
     if (!currentQ) return;
 
+    const nowIso = getServerSyncedIso();
     const currentFlagged = answers[currentQ.id]?.isFlagged || false;
     const newAnswers = {
       ...answers,
       [currentQ.id]: {
         answer: key,
-        isFlagged: currentFlagged
+        isFlagged: currentFlagged,
+        updatedAt: nowIso
       }
     };
     answersRef.current = newAnswers;
     setAnswers(newAnswers);
-    enqueueAnswerUpdate(currentQ.id, key, currentFlagged, true);
+    enqueueAnswerUpdate(currentQ.id, key, currentFlagged, true, nowIso);
   };
 
   // Handle PGK (Complex Multiple Choice) option toggle
@@ -889,17 +936,19 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
       newSelected = [...selectedKeys, key].sort();
     }
 
+    const nowIso = getServerSyncedIso();
     const answerStr = newSelected.join(',');
     const newAnswers = {
       ...answers,
       [currentQ.id]: {
         answer: answerStr,
-        isFlagged: currentFlagged
+        isFlagged: currentFlagged,
+        updatedAt: nowIso
       }
     };
     answersRef.current = newAnswers;
     setAnswers(newAnswers);
-    enqueueAnswerUpdate(currentQ.id, answerStr, currentFlagged, true);
+    enqueueAnswerUpdate(currentQ.id, answerStr, currentFlagged, true, nowIso);
   };
 
   // Handle Multiple True / False statement answer (Independent True/False per statement)
@@ -923,18 +972,20 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
     }
 
     currentMap[stmtKey] = choice;
+    const nowIso = getServerSyncedIso();
     const answerStr = JSON.stringify(currentMap);
 
     const newAnswers = {
       ...answers,
       [currentQ.id]: {
         answer: answerStr,
-        isFlagged: currentFlagged
+        isFlagged: currentFlagged,
+        updatedAt: nowIso
       }
     };
     answersRef.current = newAnswers;
     setAnswers(newAnswers);
-    enqueueAnswerUpdate(currentQ.id, answerStr, currentFlagged, true);
+    enqueueAnswerUpdate(currentQ.id, answerStr, currentFlagged, true, nowIso);
   };
 
   // Handle Essay & Short Answer text change (immediate local queue + per-question debounce server sync)
@@ -943,19 +994,21 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
     if (!currentQ) return;
 
     const qId = currentQ.id;
+    const nowIso = getServerSyncedIso();
     const currentFlagged = answers[qId]?.isFlagged || false;
     const newAnswers = {
       ...answers,
       [qId]: {
         answer: text,
-        isFlagged: currentFlagged
+        isFlagged: currentFlagged,
+        updatedAt: nowIso
       }
     };
     answersRef.current = newAnswers;
     setAnswers(newAnswers);
 
     // Immediately safeguard in local queue before debounce timer so browser close/refresh never loses keystrokes
-    enqueueAnswerUpdate(qId, text, currentFlagged, false);
+    enqueueAnswerUpdate(qId, text, currentFlagged, false, nowIso);
 
     if (textDebounceTimersRef.current[qId]) {
       clearTimeout(textDebounceTimersRef.current[qId]);
@@ -982,6 +1035,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
       delete textDebounceTimersRef.current[currentQ.id];
     }
 
+    const nowIso = getServerSyncedIso();
     const currentAnswer = answers[currentQ.id]?.answer || '';
     const newFlagged = !(answers[currentQ.id]?.isFlagged || false);
 
@@ -989,19 +1043,21 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
       ...answers,
       [currentQ.id]: {
         answer: currentAnswer,
-        isFlagged: newFlagged
+        isFlagged: newFlagged,
+        updatedAt: nowIso
       }
     };
     answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
-    enqueueAnswerUpdate(currentQ.id, currentAnswer, newFlagged, true);
+    enqueueAnswerUpdate(currentQ.id, currentAnswer, newFlagged, true, nowIso);
   };
 
-  // 4. Final Submit (flushes pending debounces + sends finalAnswers snapshot)
+  // 4. Final Submit (flushes pending debounces + sends normalized finalAnswers snapshot)
   const handleFinalSubmit = async (isAutoExpire = false) => {
-    if (!attemptId || isSubmitting) return;
+    if (!attemptId || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
     setExamState('SUBMITTING');
     setShowSubmitModal(false);
 
@@ -1009,7 +1065,16 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
 
     const sId = studentSession?.student?.id;
     const eId = studentSession?.exam?.id;
-    const finalAnswersSnapshot = answersRef.current;
+    const submitNowIso = getServerSyncedIso();
+    const finalAnswersSnapshot: Record<string, { questionId: string; answer: string; isFlagged: boolean; updatedAt: string }> = {};
+    Object.entries(answersRef.current).forEach(([qId, entry]) => {
+      finalAnswersSnapshot[qId] = {
+        questionId: qId,
+        answer: entry?.answer || '',
+        isFlagged: !!entry?.isFlagged,
+        updatedAt: entry?.updatedAt || submitNowIso
+      };
+    });
 
     if (sId && eId && typeof navigator !== 'undefined' && navigator.onLine) {
       const pending = loadPendingAnswerQueue(sId, eId, attemptId);
@@ -1220,7 +1285,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
         });
       } catch (fsErr) {
         console.error('Final submit Firestore error:', fsErr);
-        alert('Koneksi terputus saat mengumpulkan: Gagal terhubung ke server. Silakan coba kembali.');
+        setSubmitError('Koneksi terputus saat mengumpulkan: Gagal terhubung ke server. Jawaban Anda tetap aman, silakan klik "Kumpulkan Ujian" kembali.');
         isSubmittingRef.current = false;
         setIsSubmitting(false);
         setExamState('EXAM_RUNNING');
@@ -1424,7 +1489,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
             questionId: qId,
             answer: val?.answer || '',
             isFlagged: !!val?.isFlagged,
-            clientUpdatedAt: new Date().toISOString()
+            clientUpdatedAt: val?.updatedAt || getServerSyncedIso()
           });
         }
       });
@@ -1540,11 +1605,17 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
     };
   }, [examState, attemptId, studentSession?.student?.id, studentSession?.exam?.id, flushPendingAnswerQueue]);
 
-  // 6. Sync active question number smoothly & cache last index locally
+  // 6. Sync active question number smoothly & cache last index locally (server-aligned timestamp)
   useEffect(() => {
     if (examState !== 'EXAM_RUNNING' || !attemptId) return;
     if (studentSession?.student?.id && studentSession?.exam?.id) {
-      cacheLastQuestionIndex(studentSession.student.id, studentSession.exam.id, attemptId, currentIndex);
+      cacheLastQuestionIndex(
+        studentSession.student.id,
+        studentSession.exam.id,
+        attemptId,
+        currentIndex,
+        getServerSyncedNowMs()
+      );
     }
     if (!navigator.onLine) return;
     const t = setTimeout(() => {
@@ -1557,7 +1628,7 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
       });
     }, 500);
     return () => clearTimeout(t);
-  }, [currentIndex, examState, attemptId, studentSession?.student?.id, studentSession?.exam?.id]);
+  }, [currentIndex, examState, attemptId, studentSession?.student?.id, studentSession?.exam?.id, getServerSyncedNowMs]);
 
   const currentQ = questions[currentIndex];
 
@@ -1855,6 +1926,22 @@ export const StudentExamView: React.FC<StudentExamViewProps> = ({ onExamComplete
 
       {/* Main Content Area */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
+        {submitError && (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+              <span>{submitError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="text-rose-600 hover:text-rose-900 text-xs font-bold px-2 py-1 rounded-lg cursor-pointer shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {(!isOnline || syncState === 'offline') && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center gap-2.5">

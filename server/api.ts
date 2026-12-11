@@ -22,11 +22,57 @@ import {
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __apiFilename = fileURLToPath(import.meta.url);
+const __apiDirname = path.dirname(__apiFilename);
+const isVercelEnv = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
+const BUNDLED_SERVER_DIR = fs.existsSync(path.resolve(process.cwd(), 'server'))
+  ? path.resolve(process.cwd(), 'server')
+  : __apiDirname;
+
+function resolveBundledFilePath(relativeSegments: string[]): string {
+  const candidates = [
+    path.resolve(process.cwd(), ...relativeSegments),
+    path.resolve(__apiDirname, '..', ...relativeSegments),
+    path.resolve(__apiDirname, '..', '..', ...relativeSegments),
+    path.resolve(__apiDirname, ...relativeSegments)
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return candidates[0];
+}
+
+function resolveStoreReadPath(fileName: string): string {
+  if (isVercelEnv) {
+    const tmpCandidate = path.join('/tmp', 'cbt-server', fileName);
+    if (fs.existsSync(tmpCandidate)) {
+      return tmpCandidate;
+    }
+  }
+  return resolveBundledFilePath(['server', fileName]);
+}
+
+function resolveStoreWritePath(fileName: string): string {
+  if (isVercelEnv) {
+    return path.join('/tmp', 'cbt-server', fileName);
+  }
+  return path.resolve(process.cwd(), 'server', fileName);
+}
+
+function resolveWritableSubDir(subDir: string): string {
+  if (isVercelEnv) {
+    return path.join('/tmp', 'cbt-server', subDir);
+  }
+  return path.resolve(process.cwd(), 'server', subDir);
+}
 
 // Load Firebase config via fs so native Node.js TypeScript execution works without JSON import attributes
-const firebaseConfig = JSON.parse(
-  fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf-8')
-);
+const firebaseConfigPath = resolveBundledFilePath(['firebase-applet-config.json']);
+const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
 
 // Initialize Firebase for server handlers
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -150,12 +196,13 @@ function formatStudentForAdminResponse(record: any, includeDecryptedPassword: bo
   };
 }
 
-const ADMIN_STORE_FILE = path.resolve(process.cwd(), 'server', 'admin-store.json');
+const ADMIN_STORE_FILE = resolveStoreWritePath('admin-store.json');
 
 function getAdminStore(): Record<string, any> {
   try {
-    if (fs.existsSync(ADMIN_STORE_FILE)) {
-      const content = fs.readFileSync(ADMIN_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('admin-store.json');
+    if (fs.existsSync(readPath)) {
+      const content = fs.readFileSync(readPath, 'utf-8');
       if (content.trim()) {
         return JSON.parse(content);
       }
@@ -599,14 +646,15 @@ async function syncSecondaryAdminsFromFirestore(store: Record<string, any>): Pro
   return store;
 }
 
-const QUESTIONS_STORE_FILE = path.resolve(process.cwd(), 'server', 'questions-store.json');
-const AUDIT_STORE_FILE = path.resolve(process.cwd(), 'server', 'audit-store.json');
-const STUDENTS_STORE_FILE = path.resolve(process.cwd(), 'server', 'students-store.json');
+const QUESTIONS_STORE_FILE = resolveStoreWritePath('questions-store.json');
+const AUDIT_STORE_FILE = resolveStoreWritePath('audit-store.json');
+const STUDENTS_STORE_FILE = resolveStoreWritePath('students-store.json');
 
 function getStudentsStore(): any[] {
   try {
-    if (fs.existsSync(STUDENTS_STORE_FILE)) {
-      const raw = fs.readFileSync(STUDENTS_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('students-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const list = JSON.parse(raw);
         if (Array.isArray(list)) return list;
@@ -628,12 +676,13 @@ function saveStudentsStore(list: any[]) {
   }
 }
 
-const ATTEMPTS_STORE_FILE = path.resolve(process.cwd(), 'server', 'attempts-store.json');
+const ATTEMPTS_STORE_FILE = resolveStoreWritePath('attempts-store.json');
 
 function getAttemptsStore(): any[] {
   try {
-    if (fs.existsSync(ATTEMPTS_STORE_FILE)) {
-      const raw = fs.readFileSync(ATTEMPTS_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('attempts-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const list = JSON.parse(raw);
         if (Array.isArray(list)) return list;
@@ -1042,7 +1091,11 @@ async function finalizeAttemptSubmission(attemptId: string, attempt: any, isAuto
   try {
     await updateDoc(doc(db, 'attempts', attemptId), updatedAttemptData);
   } catch {
-    // fallback to local store
+    try {
+      await setDoc(doc(db, 'attempts', attemptId), { ...attempt, ...updatedAttemptData, id: attemptId }, { merge: true });
+    } catch (fsErr) {
+      console.warn('Firestore finalizeAttemptSubmission fallback warning:', fsErr);
+    }
   }
 
   upsertLocalAttempt({ ...attempt, id: attemptId, ...updatedAttemptData });
@@ -1073,12 +1126,13 @@ async function finalizeAttemptSubmission(attemptId: string, attempt: any, isAuto
   };
 }
 
-const MONITORING_STORE_FILE = path.resolve(process.cwd(), 'server', 'monitoring-store.json');
+const MONITORING_STORE_FILE = resolveStoreWritePath('monitoring-store.json');
 
 function getMonitoringStore(): any[] {
   try {
-    if (fs.existsSync(MONITORING_STORE_FILE)) {
-      const raw = fs.readFileSync(MONITORING_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('monitoring-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const list = JSON.parse(raw);
         if (Array.isArray(list)) return list;
@@ -1277,7 +1331,7 @@ async function processSingleMonitoringEvent(evt: any) {
   return { success: true, violationCount: newViolationCount, log: logPayload };
 }
 
-const SETTINGS_STORE_FILE = path.resolve(process.cwd(), 'server', 'settings-store.json');
+const SETTINGS_STORE_FILE = resolveStoreWritePath('settings-store.json');
 
 const DEFAULT_SCHOOL_SETTINGS = {
   schoolName: 'SDN TANJUNGREJO 2',
@@ -1291,8 +1345,9 @@ const DEFAULT_SCHOOL_SETTINGS = {
 
 function getSettingsStore(): Record<string, any> {
   try {
-    if (fs.existsSync(SETTINGS_STORE_FILE)) {
-      const raw = fs.readFileSync(SETTINGS_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('settings-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') return { ...DEFAULT_SCHOOL_SETTINGS, ...parsed };
@@ -1316,8 +1371,9 @@ function saveSettingsStore(data: Record<string, any>) {
 
 function getQuestionsStore(): any[] {
   try {
-    if (fs.existsSync(QUESTIONS_STORE_FILE)) {
-      const raw = fs.readFileSync(QUESTIONS_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('questions-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const list = JSON.parse(raw);
         if (Array.isArray(list)) return list;
@@ -1831,8 +1887,9 @@ export async function syncQuestionsStoreWithFirestore(): Promise<any[]> {
 
 function getAuditLogsStore(): any[] {
   try {
-    if (fs.existsSync(AUDIT_STORE_FILE)) {
-      const raw = fs.readFileSync(AUDIT_STORE_FILE, 'utf-8');
+    const readPath = resolveStoreReadPath('audit-store.json');
+    if (fs.existsSync(readPath)) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       if (raw.trim()) {
         const list = JSON.parse(raw);
         if (Array.isArray(list)) return list;
@@ -1916,6 +1973,22 @@ async function logAudit(action: string, details: string, user: string) {
 
 // Helper to safely parse JSON body from incoming HTTP request
 async function parseJsonBody(req: IncomingMessage): Promise<any> {
+  const preParsedBody = (req as any).body;
+  if (preParsedBody !== undefined) {
+    if (typeof preParsedBody === 'string') {
+      if (!preParsedBody.trim()) return {};
+      return JSON.parse(preParsedBody);
+    }
+    if (Buffer.isBuffer(preParsedBody)) {
+      const text = preParsedBody.toString('utf-8');
+      if (!text.trim()) return {};
+      return JSON.parse(text);
+    }
+    if (typeof preParsedBody === 'object' && preParsedBody !== null) {
+      return preParsedBody;
+    }
+  }
+
   return new Promise((resolve, reject) => {
     if (req.readableEnded) {
       return resolve({});
@@ -3010,7 +3083,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         }
 
         const nowMs = Date.now();
-        const studentAttemptsList = Array.from(attemptsMap.values());
+        const studentAttemptsList = Array.from(attemptsMap.values()).sort((a, b) => {
+          const ta = new Date(a.updatedAt || a.lastActivityAt || a.startTime || 0).getTime();
+          const tb = new Date(b.updatedAt || b.lastActivityAt || b.startTime || 0).getTime();
+          return tb - ta;
+        });
 
         for (const att of studentAttemptsList) {
           const exId = att.examId;
@@ -3040,23 +3117,28 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           }
 
           if (att.status === 'IN_PROGRESS') {
-            const answeredCount =
-              typeof att.answeredCount === 'number'
-                ? att.answeredCount
-                : Object.values(att.answers || {}).filter(
+            if (!inProgressByExam[exId]) {
+              const hasAnswerMap = att.answers && typeof att.answers === 'object';
+              const answeredCount = hasAnswerMap
+                ? Object.values(att.answers).filter(
                     (a: any) => a && typeof a.answer === 'string' && a.answer.trim().length > 0
-                  ).length;
-            inProgressByExam[exId] = {
-              attemptId: att.id,
-              startTime: att.startTime || null,
-              deadlineTime: att.deadlineTime || null,
-              serverTime: new Date().toISOString(),
-              answeredCount,
-              totalQuestions: att.totalQuestions || att.questionCount || 0,
-              currentQuestionNumber: att.currentQuestionNumber || 1,
-              connectionStatus: att.connectionStatus || 'ONLINE',
-              lastActivityAt: att.lastActivityAt || att.updatedAt || null
-            };
+                  ).length
+                : typeof att.answeredCount === 'number'
+                  ? att.answeredCount
+                  : 0;
+              inProgressByExam[exId] = {
+                attemptId: att.id,
+                startTime: att.startTime || null,
+                deadlineTime: att.deadlineTime || null,
+                serverTime: new Date().toISOString(),
+                answeredCount,
+                totalQuestions: att.totalQuestions || att.questionCount || 0,
+                currentQuestionNumber: att.currentQuestionNumber || 1,
+                connectionStatus: att.connectionStatus || 'ONLINE',
+                lastActivityAt: att.lastActivityAt || att.updatedAt || null,
+                lastHeartbeatAt: att.lastHeartbeatAt || att.updatedAt || null
+              };
+            }
           } else if (
             att.status === 'SUBMITTED' ||
             att.status === 'GRADED' ||
@@ -3306,7 +3388,12 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       const selectNowMs = Date.now();
-      for (const att of selectAttemptsMap.values()) {
+      const sortedSelectAttempts = Array.from(selectAttemptsMap.values()).sort((a, b) => {
+        const ta = new Date(a.updatedAt || a.lastActivityAt || a.startTime || 0).getTime();
+        const tb = new Date(b.updatedAt || b.lastActivityAt || b.startTime || 0).getTime();
+        return tb - ta;
+      });
+      for (const att of sortedSelectAttempts) {
         if (att.status === 'IN_PROGRESS') {
           const deadlineMs = att.deadlineTime ? new Date(att.deadlineTime).getTime() : 0;
           if (deadlineMs > 0 && selectNowMs >= deadlineMs) {
@@ -3457,198 +3544,237 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         }
       }
 
-      // Check existing attempts (IN_PROGRESS or completed count) - merge Firestore + local store
-      let attemptId = '';
-      let attemptData: any = null;
-      let completedCount = 0;
-      const serverNow = new Date();
+      // Serialize start/resume per (studentId, examId) to prevent duplicate IN_PROGRESS attempts
+      const startResolution = await withAttemptLock(`start:${studentId}:${examId}`, async () => {
+        let resolvedAttemptId = '';
+        let resolvedAttemptData: any = null;
+        let completedCount = 0;
+        const serverNowInner = new Date();
 
-      const mergedExamAttempts = new Map<string, any>();
-      try {
-        const attemptsQuery = query(
-          collection(db, 'attempts'),
-          where('examId', '==', examId),
-          where('studentId', '==', studentId)
+        const mergedExamAttempts = new Map<string, any>();
+        try {
+          const attemptsQuery = query(
+            collection(db, 'attempts'),
+            where('examId', '==', examId),
+            where('studentId', '==', studentId)
+          );
+          const existingSnap = await getDocs(attemptsQuery);
+          existingSnap.forEach(existingDoc => {
+            const d = existingDoc.data();
+            if (d.studentId === studentId) {
+              mergedExamAttempts.set(existingDoc.id, { id: existingDoc.id, ...d });
+            }
+          });
+        } catch {
+          // Fallback to local attempts store
+        }
+
+        const localAttemptsList = getAttemptsStore().filter(
+          (a: any) => a.examId === examId && a.studentId === studentId
         );
-        const existingSnap = await getDocs(attemptsQuery);
-        existingSnap.forEach(existingDoc => {
-          const d = existingDoc.data();
-          if (d.studentId === studentId) {
-            mergedExamAttempts.set(existingDoc.id, { id: existingDoc.id, ...d });
+        for (const la of localAttemptsList) {
+          const existing = mergedExamAttempts.get(la.id);
+          if (!existing) {
+            mergedExamAttempts.set(la.id, la);
+          } else {
+            const mergedAnswers = mergeAnswerMaps(existing.answers, la.answers);
+            const existingDone = existing.status && existing.status !== 'IN_PROGRESS';
+            const localDone = la.status && la.status !== 'IN_PROGRESS';
+            const base = localDone && !existingDone ? la : existing;
+            mergedExamAttempts.set(la.id, { ...base, answers: mergedAnswers });
           }
+        }
+
+        const sortedStartAttempts = Array.from(mergedExamAttempts.values()).sort((a, b) => {
+          const ta = new Date(a.updatedAt || a.lastActivityAt || a.startTime || 0).getTime();
+          const tb = new Date(b.updatedAt || b.lastActivityAt || b.startTime || 0).getTime();
+          return tb - ta;
         });
-      } catch {
-        // Fallback to local attempts store
-      }
 
-      const localAttemptsList = getAttemptsStore().filter(
-        (a: any) => a.examId === examId && a.studentId === studentId
-      );
-      for (const la of localAttemptsList) {
-        const existing = mergedExamAttempts.get(la.id);
-        if (!existing) {
-          mergedExamAttempts.set(la.id, la);
+        for (const att of sortedStartAttempts) {
+          if (att.status === 'IN_PROGRESS' && !resolvedAttemptId) {
+            resolvedAttemptId = att.id;
+            resolvedAttemptData = att;
+          } else if (att.status === 'SUBMITTED' || att.status === 'GRADED' || att.status === 'COMPLETED') {
+            completedCount += 1;
+          }
+        }
+
+        // If resuming an IN_PROGRESS attempt whose server deadline has already passed, auto-finalize immediately
+        if (resolvedAttemptId && resolvedAttemptData?.deadlineTime) {
+          const deadlineMs = new Date(resolvedAttemptData.deadlineTime).getTime();
+          if (deadlineMs > 0 && serverNowInner.getTime() >= deadlineMs) {
+            const finalizedResult = await withAttemptLock(resolvedAttemptId, async () => {
+              const latest = (await loadMergedAttempt(resolvedAttemptId)) || resolvedAttemptData;
+              return finalizeAttemptSubmission(resolvedAttemptId, latest, true);
+            });
+            return {
+              kind: 'EXPIRED' as const,
+              status: 200,
+              body: {
+                success: true,
+                timeExpired: true,
+                attemptId: resolvedAttemptId,
+                examTitle: examData.title,
+                subjectName: examData.subjectName,
+                kkm: finalizedResult.kkm,
+                publishResults: finalizedResult.publishResults,
+                result: finalizedResult
+              }
+            };
+          }
+        }
+
+        // Enforce maxAttempts if starting a brand-new attempt
+        const maxAttempts = Number(examData.maxAttempts) || 1;
+        if (!resolvedAttemptId && completedCount >= maxAttempts) {
+          return {
+            kind: 'ERROR' as const,
+            status: 403,
+            body: {
+              alreadyCompleted: true,
+              error: `Anda sudah menyelesaikan ujian "${examData.title}". Batas pengerjaan (${maxAttempts} kali) telah terpenuhi.`
+            }
+          };
+        }
+
+        // Extract target questions configured specifically by Admin for this exam
+        const targetQuestionIds: string[] = examData.selectedQuestionIds || examData.questionIds || [];
+        if (targetQuestionIds.length === 0) {
+          return {
+            kind: 'ERROR' as const,
+            status: 400,
+            body: { error: 'Belum ada butir soal yang ditautkan ke ujian ini. Silakan hubungi Admin/Guru.' }
+          };
+        }
+
+        // Resolve live subjectName
+        let liveSubjectName = examData.subjectName || 'Mata Pelajaran';
+        if (examData.subjectId) {
+          try {
+            const subSnap = await getDoc(doc(db, 'subjects', examData.subjectId));
+            if (subSnap.exists() && subSnap.data()?.name) {
+              liveSubjectName = subSnap.data().name;
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        // Determine question ordering:
+        // If resuming attempt with an existing stored order, reuse it to avoid shifting questions on reload.
+        // Otherwise, respect examData.shuffleQuestions setting (shuffle if true, preserve Admin order if false).
+        let orderedQuestionIdsInner: string[] = [];
+        const isResumingInner = !!resolvedAttemptId;
+        if (resolvedAttemptData && resolvedAttemptData.questionOrder && Array.isArray(resolvedAttemptData.questionOrder) && resolvedAttemptData.questionOrder.length > 0) {
+          orderedQuestionIdsInner = resolvedAttemptData.questionOrder;
+        } else if (resolvedAttemptData && resolvedAttemptData.questionIds && Array.isArray(resolvedAttemptData.questionIds) && resolvedAttemptData.questionIds.length > 0) {
+          orderedQuestionIdsInner = resolvedAttemptData.questionIds;
         } else {
-          const mergedAnswers = mergeAnswerMaps(existing.answers, la.answers);
-          const existingDone = existing.status && existing.status !== 'IN_PROGRESS';
-          const localDone = la.status && la.status !== 'IN_PROGRESS';
-          const base = localDone && !existingDone ? la : existing;
-          mergedExamAttempts.set(la.id, { ...base, answers: mergedAnswers });
+          if (examData.shuffleQuestions) {
+            orderedQuestionIdsInner = shuffleArray([...targetQuestionIds]);
+          } else {
+            orderedQuestionIdsInner = [...targetQuestionIds];
+          }
         }
-      }
 
-      for (const att of mergedExamAttempts.values()) {
-        if (att.status === 'IN_PROGRESS' && !attemptId) {
-          attemptId = att.id;
-          attemptData = att;
-        } else if (att.status === 'SUBMITTED' || att.status === 'GRADED' || att.status === 'COMPLETED') {
-          completedCount += 1;
-        }
-      }
+        if (!resolvedAttemptId) {
+          // Create new attempt
+          const durationMs = (Number(examData.durationMinutes) || 60) * 60 * 1000;
+          let deadline = new Date(serverNowInner.getTime() + durationMs);
 
-      // If resuming an IN_PROGRESS attempt whose server deadline has already passed, auto-finalize immediately
-      if (attemptId && attemptData?.deadlineTime) {
-        const deadlineMs = new Date(attemptData.deadlineTime).getTime();
-        if (deadlineMs > 0 && serverNow.getTime() >= deadlineMs) {
-          const finalizedResult = await withAttemptLock(attemptId, async () => {
-            const latest = (await loadMergedAttempt(attemptId)) || attemptData;
-            return finalizeAttemptSubmission(attemptId, latest, true);
-          });
-          sendJson(res, 200, {
-            success: true,
-            timeExpired: true,
-            attemptId,
+          if (examData.endTime) {
+            const hardEnd = new Date(examData.endTime);
+            if (!isNaN(hardEnd.getTime()) && hardEnd > serverNowInner && hardEnd < deadline) {
+              deadline = hardEnd;
+            }
+          }
+
+          const newAttemptPayload = {
+            examId,
             examTitle: examData.title,
-            subjectName: examData.subjectName,
-            kkm: finalizedResult.kkm,
-            publishResults: finalizedResult.publishResults,
-            result: finalizedResult
-          });
-          return true;
-        }
-      }
+            subjectName: liveSubjectName,
+            studentId,
+            studentNis: studentData.nis,
+            studentName: studentData.name,
+            classId: studentData.classId || 'cls-6a',
+            className: studentData.className || 'Kelas 6-A',
+            startTime: serverNowInner.toISOString(),
+            deadlineTime: deadline.toISOString(),
+            status: 'IN_PROGRESS',
+            answers: {},
+            objectiveScore: 0,
+            manualScore: 0,
+            totalScore: 0,
+            finalGrade: 0,
+            essayGraded: false,
+            questionIds: orderedQuestionIdsInner,
+            questionOrder: orderedQuestionIdsInner,
+            totalQuestions: orderedQuestionIdsInner.length,
+            answeredCount: 0,
+            violationCount: 0,
+            connectionStatus: 'ONLINE',
+            currentQuestionNumber: 1,
+            lastHeartbeatAt: serverNowInner.toISOString(),
+            lastActivityAt: serverNowInner.toISOString(),
+            lastActivityDescription: 'Siswa mulai mengerjakan ujian.',
+            updatedAt: serverNowInner.toISOString()
+          };
 
-      // Enforce maxAttempts if starting a brand-new attempt
-      const maxAttempts = Number(examData.maxAttempts) || 1;
-      if (!attemptId && completedCount >= maxAttempts) {
-        sendJson(res, 403, {
-          error: `Anda sudah menyelesaikan ujian "${examData.title}". Batas pengerjaan (${maxAttempts} kali) telah terpenuhi.`
-        });
-        return true;
-      }
-
-      // Extract target questions configured specifically by Admin for this exam
-      const targetQuestionIds: string[] = examData.selectedQuestionIds || examData.questionIds || [];
-      if (targetQuestionIds.length === 0) {
-        sendJson(res, 400, { error: 'Belum ada butir soal yang ditautkan ke ujian ini. Silakan hubungi Admin/Guru.' });
-        return true;
-      }
-
-      // Resolve live subjectName
-      let liveSubjectName = examData.subjectName || 'Mata Pelajaran';
-      if (examData.subjectId) {
-        try {
-          const subSnap = await getDoc(doc(db, 'subjects', examData.subjectId));
-          if (subSnap.exists() && subSnap.data()?.name) {
-            liveSubjectName = subSnap.data().name;
+          try {
+            const newDoc = await addDoc(collection(db, 'attempts'), newAttemptPayload);
+            resolvedAttemptId = newDoc.id;
+          } catch (e) {
+            console.warn('Firestore addDoc attempt fallback to local store:', e);
+            resolvedAttemptId = 'att-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
           }
-        } catch {
-          // ignore
-        }
-      }
 
-      // Determine question ordering:
-      // If resuming attempt with an existing stored order, reuse it to avoid shifting questions on reload.
-      // Otherwise, respect examData.shuffleQuestions setting (shuffle if true, preserve Admin order if false).
-      let orderedQuestionIds: string[] = [];
-      const isResumingAttempt = !!attemptId;
-      if (attemptData && attemptData.questionOrder && Array.isArray(attemptData.questionOrder) && attemptData.questionOrder.length > 0) {
-        orderedQuestionIds = attemptData.questionOrder;
-      } else if (attemptData && attemptData.questionIds && Array.isArray(attemptData.questionIds) && attemptData.questionIds.length > 0) {
-        orderedQuestionIds = attemptData.questionIds;
-      } else {
-        if (examData.shuffleQuestions) {
-          orderedQuestionIds = shuffleArray([...targetQuestionIds]);
+          resolvedAttemptData = { id: resolvedAttemptId, ...newAttemptPayload };
+          upsertLocalAttempt(resolvedAttemptData);
         } else {
-          orderedQuestionIds = [...targetQuestionIds];
-        }
-      }
-
-      if (!attemptId) {
-        // Create new attempt
-        const durationMs = (Number(examData.durationMinutes) || 60) * 60 * 1000;
-        let deadline = new Date(serverNow.getTime() + durationMs);
-
-        if (examData.endTime) {
-          const hardEnd = new Date(examData.endTime);
-          if (!isNaN(hardEnd.getTime()) && hardEnd > serverNow && hardEnd < deadline) {
-            deadline = hardEnd;
+          const resumePatch: Record<string, any> = {
+            connectionStatus: 'ONLINE',
+            lastHeartbeatAt: serverNowInner.toISOString(),
+            updatedAt: serverNowInner.toISOString()
+          };
+          if (!resolvedAttemptData.questionOrder) {
+            resolvedAttemptData.questionOrder = orderedQuestionIdsInner;
+            resolvedAttemptData.questionIds = orderedQuestionIdsInner;
+            resolvedAttemptData.totalQuestions = orderedQuestionIdsInner.length;
+            resumePatch.questionOrder = orderedQuestionIdsInner;
+            resumePatch.questionIds = orderedQuestionIdsInner;
+            resumePatch.totalQuestions = orderedQuestionIdsInner.length;
           }
+          const updatedResumedDoc = { ...resolvedAttemptData, ...resumePatch, id: resolvedAttemptId };
+          try {
+            await updateDoc(doc(db, 'attempts', resolvedAttemptId), resumePatch);
+          } catch {
+            try {
+              await setDoc(doc(db, 'attempts', resolvedAttemptId), updatedResumedDoc, { merge: true });
+            } catch {
+              // ignore
+            }
+          }
+          resolvedAttemptData = updatedResumedDoc;
+          upsertLocalAttempt(resolvedAttemptData);
         }
 
-        const newAttemptPayload = {
-          examId,
-          examTitle: examData.title,
-          subjectName: liveSubjectName,
-          studentId,
-          studentNis: studentData.nis,
-          studentName: studentData.name,
-          classId: studentData.classId || 'cls-6a',
-          className: studentData.className || 'Kelas 6-A',
-          startTime: serverNow.toISOString(),
-          deadlineTime: deadline.toISOString(),
-          status: 'IN_PROGRESS',
-          answers: {},
-          objectiveScore: 0,
-          manualScore: 0,
-          totalScore: 0,
-          finalGrade: 0,
-          essayGraded: false,
-          questionIds: orderedQuestionIds,
-          questionOrder: orderedQuestionIds,
-          totalQuestions: orderedQuestionIds.length,
-          answeredCount: 0,
-          violationCount: 0,
-          connectionStatus: 'ONLINE',
-          currentQuestionNumber: 1,
-          lastHeartbeatAt: serverNow.toISOString(),
-          lastActivityAt: serverNow.toISOString(),
-          lastActivityDescription: 'Siswa mulai mengerjakan ujian.',
-          updatedAt: serverNow.toISOString()
+        return {
+          kind: 'READY' as const,
+          attemptId: resolvedAttemptId,
+          attemptData: resolvedAttemptData,
+          orderedQuestionIds: orderedQuestionIdsInner,
+          isResumingAttempt: isResumingInner,
+          serverNow: serverNowInner
         };
+      });
 
-        try {
-          const newDoc = await addDoc(collection(db, 'attempts'), newAttemptPayload);
-          attemptId = newDoc.id;
-        } catch (e) {
-          console.warn('Firestore addDoc attempt fallback to local store:', e);
-          attemptId = 'att-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
-        }
-
-        attemptData = { id: attemptId, ...newAttemptPayload };
-        upsertLocalAttempt(attemptData);
-      } else {
-        const resumePatch: Record<string, any> = {
-          connectionStatus: 'ONLINE',
-          lastHeartbeatAt: serverNow.toISOString(),
-          updatedAt: serverNow.toISOString()
-        };
-        if (!attemptData.questionOrder) {
-          attemptData.questionOrder = orderedQuestionIds;
-          attemptData.questionIds = orderedQuestionIds;
-          attemptData.totalQuestions = orderedQuestionIds.length;
-          resumePatch.questionOrder = orderedQuestionIds;
-          resumePatch.questionIds = orderedQuestionIds;
-          resumePatch.totalQuestions = orderedQuestionIds.length;
-        }
-        try {
-          await updateDoc(doc(db, 'attempts', attemptId), resumePatch);
-        } catch {
-          // ignore
-        }
-        attemptData = { ...attemptData, ...resumePatch, id: attemptId };
-        upsertLocalAttempt(attemptData);
+      if (startResolution.kind !== 'READY') {
+        sendJson(res, startResolution.status, startResolution.body);
+        return true;
       }
+
+      const { attemptId, attemptData, orderedQuestionIds, isResumingAttempt, serverNow } = startResolution;
 
       // Fetch ONLY the questions matching orderedQuestionIds (sanitized for student)
       const sanitizedQuestions: any[] = [];
@@ -3705,6 +3831,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         startTime: attemptData.startTime,
         deadlineTime: attemptData.deadlineTime,
         serverTime: serverNow.toISOString(),
+        attemptUpdatedAt: attemptData.lastActivityAt || attemptData.updatedAt || attemptData.startTime || null,
         currentQuestionNumber: Number(attemptData.currentQuestionNumber) || 1,
         answers: attemptData.answers || {},
         questions: sanitizedQuestions
@@ -3829,14 +3956,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           firestorePatch.currentQuestionNumber = questionNumber;
         }
 
-        // Update Firestore with dot-notation so concurrent saves on different questions never clobber
-        try {
-          await updateDoc(doc(db, 'attempts', String(attemptId)), firestorePatch);
-        } catch {
-          // Local store remains updated below
-        }
-
-        upsertLocalAttempt({
+        const mergedLocalRecord = {
           ...currentAttempt,
           id: String(attemptId),
           answers,
@@ -3848,7 +3968,21 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
               ? questionNumber
               : currentAttempt.currentQuestionNumber || 1,
           updatedAt: nowIso
-        });
+        };
+
+        // Update Firestore with dot-notation so concurrent saves on different questions never clobber.
+        // If attempt doc does not exist in Firestore yet, self-heal with setDoc(..., { merge: true }).
+        try {
+          await updateDoc(doc(db, 'attempts', String(attemptId)), firestorePatch);
+        } catch {
+          try {
+            await setDoc(doc(db, 'attempts', String(attemptId)), mergedLocalRecord, { merge: true });
+          } catch (fsErr) {
+            console.warn('Firestore save-answer fallback warning:', fsErr);
+          }
+        }
+
+        upsertLocalAttempt(mergedLocalRecord);
 
         return {
           status: 200,
@@ -4183,17 +4317,23 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           patch.answeredCount = answeredCount;
         }
 
-        try {
-          await updateDoc(doc(db, 'attempts', attemptId), patch);
-        } catch {
-          // ignore non-fatal Firestore error; local store updated below
-        }
-
-        upsertLocalAttempt({
+        const updatedHbRecord = {
           ...existing,
           ...patch,
           id: attemptId
-        });
+        };
+
+        try {
+          await updateDoc(doc(db, 'attempts', attemptId), patch);
+        } catch {
+          try {
+            await setDoc(doc(db, 'attempts', attemptId), updatedHbRecord, { merge: true });
+          } catch {
+            // ignore non-fatal Firestore error; local store updated below
+          }
+        }
+
+        upsertLocalAttempt(updatedHbRecord);
 
         return { status: 200, payload: { success: true, serverTime: nowIso } };
       });
@@ -6140,7 +6280,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         return true;
       }
 
-      const uploadDir = path.resolve(process.cwd(), 'server', 'uploaded_images');
+      const uploadDir = resolveWritableSubDir('uploaded_images');
       if (!fs.existsSync(uploadDir)) {
         fs.mkdirSync(uploadDir, { recursive: true });
       }
@@ -6192,15 +6332,17 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         return true;
       }
 
-      const uploadDir = path.resolve(process.cwd(), 'server', 'uploaded_images');
-      const cacheDir = path.resolve(process.cwd(), 'server', 'drive_cache');
-      const primaryPath = path.join(uploadDir, fileId);
-      const fallbackPath = path.join(cacheDir, fileId);
-      const targetPath = fs.existsSync(primaryPath)
-        ? primaryPath
-        : fs.existsSync(fallbackPath)
-          ? fallbackPath
-          : null;
+      const uploadDir = resolveWritableSubDir('uploaded_images');
+      const cacheDir = resolveWritableSubDir('drive_cache');
+      const bundledUploadDir = path.resolve(BUNDLED_SERVER_DIR, 'uploaded_images');
+      const bundledCacheDir = path.resolve(BUNDLED_SERVER_DIR, 'drive_cache');
+      const candidates = [
+        path.join(uploadDir, fileId),
+        path.join(cacheDir, fileId),
+        path.join(bundledUploadDir, fileId),
+        path.join(bundledCacheDir, fileId)
+      ];
+      const targetPath = candidates.find(p => fs.existsSync(p)) || null;
 
       if (!targetPath) {
         sendJson(res, 404, { success: false, error: 'Gambar tidak ditemukan.' });
@@ -6242,7 +6384,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         return true;
       }
 
-      const cacheDir = path.resolve(process.cwd(), 'server', 'drive_cache');
+      const cacheDir = resolveWritableSubDir('drive_cache');
       const cacheFilePath = path.join(cacheDir, fileId);
       const metaFilePath = path.join(cacheDir, `${fileId}.meta.json`);
 
@@ -6473,7 +6615,7 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       }
 
       // Step 4: Cache locally for ultra-fast, zero-delay rendering in app
-      const cacheDir = path.resolve(process.cwd(), 'server', 'drive_cache');
+      const cacheDir = resolveWritableSubDir('drive_cache');
       if (!fs.existsSync(cacheDir)) {
         fs.mkdirSync(cacheDir, { recursive: true });
       }
